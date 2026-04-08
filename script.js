@@ -7,10 +7,10 @@ toggleButton.addEventListener('click', () => {
 
   // Update button text
   if (body.classList.contains('dark-mode')) {
-    toggleButton.textContent = '☀️ Light Mode';
+    toggleButton.textContent = "☀️ Light Mode";
     logo.src = 'assets/batman.png';
   } else {
-    toggleButton.textContent = '🌙 Dark Mode';
+    toggleButton.textContent = "🌙 Dark Mode";
     logo.src = 'assets/chillguy.jpg';
   }
 });
@@ -22,11 +22,63 @@ function toggleMenu() {
   icon.classList.toggle("open");
 }
 
-// document.querySelectorAll('img').forEach(img => {
-//   img.addEventListener('click', () => {
-//     window.open(img.src, '_blank');
-//   });
-// });
+let currentSlide = 0;
+let autoSlideInterval;
+
+function moveSlide(direction) {
+  const track = document.querySelector('.gallery-track');
+  const images = track.querySelectorAll('img');
+  const totalImages = images.length;
+  
+  currentSlide = (currentSlide + direction + totalImages) % totalImages;
+  updateSlider();
+}
+
+function updateSlider() {
+  const track = document.querySelector('.gallery-track');
+  const offset = currentSlide * (100 / 3);
+  track.style.transform = `translateX(-${offset}%)`;
+  
+  const dots = document.querySelectorAll('.dot');
+  dots.forEach((dot, index) => {
+    dot.classList.toggle('active', index === currentSlide);
+  });
+}
+
+function createDots() {
+  const dotsContainer = document.querySelector('.slider-dots');
+  const track = document.querySelector('.gallery-track');
+  const images = track.querySelectorAll('img');
+  
+  images.forEach((_, index) => {
+    const dot = document.createElement('span');
+    dot.classList.add('dot');
+    if (index === 0) dot.classList.add('active');
+    dot.onclick = () => {
+      currentSlide = index;
+      updateSlider();
+      resetAutoSlide();
+    };
+    dotsContainer.appendChild(dot);
+  });
+}
+
+function startAutoSlide() {
+  autoSlideInterval = setInterval(() => {
+    moveSlide(1);
+  }, 4000);
+}
+
+function resetAutoSlide() {
+  clearInterval(autoSlideInterval);
+  startAutoSlide();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  createDots();
+  updateSlider();
+  startAutoSlide();
+});
 
 // document.addEventListener('contextmenu', function (e) {
 //   e.preventDefault();
