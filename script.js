@@ -1,19 +1,45 @@
+document.documentElement.classList.add('js');
+
 const toggleButton = document.getElementById('darkModeToggle');
 const body = document.body;
 const logo = document.getElementById('banner');
 
-toggleButton.addEventListener('click', () => {
-  body.classList.toggle('dark-mode');
+function setDark(on) {
+  body.classList.toggle('dark-mode', on);
+  toggleButton.checked = on;
+  logo.src = on ? 'assets/batman.png' : 'assets/chillguy.jpg';
+  localStorage.setItem('dark', on ? '1' : '0');
+}
 
-  // Update button text
-  if (body.classList.contains('dark-mode')) {
-    toggleButton.textContent = "☀️ Light Mode";
-    logo.src = 'assets/batman.png';
-  } else {
-    toggleButton.textContent = "🌙 Dark Mode";
-    logo.src = 'assets/chillguy.jpg';
-  }
-});
+setDark(localStorage.getItem('dark') === '1');
+toggleButton.addEventListener('change', () => setDark(toggleButton.checked));
+
+// Typing effect for the hero role
+const roles = ['DevOps Engineer', 'Software Engineer', 'Kubernetes Wrangler', 'Full-Stack Developer'];
+const typed = document.getElementById('typed');
+let roleIndex = 0, charIndex = roles[0].length, deleting = true;
+
+function typeLoop() {
+  const word = roles[roleIndex];
+  charIndex += deleting ? -1 : 1;
+  typed.textContent = word.slice(0, charIndex);
+  let delay = deleting ? 50 : 90;
+  if (!deleting && charIndex === word.length) { deleting = true; delay = 1800; }
+  else if (deleting && charIndex === 0) { deleting = false; roleIndex = (roleIndex + 1) % roles.length; delay = 300; }
+  setTimeout(typeLoop, delay);
+}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(typeLoop, 1800);
+
+// Fade cards in as they scroll into view
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((e) => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      observer.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.15 });
+document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
 
 function toggleMenu() {
   const menu = document.querySelector(".menu-links");
@@ -22,62 +48,29 @@ function toggleMenu() {
   icon.classList.toggle("open");
 }
 
-let currentSlide = 0;
-let autoSlideInterval;
+// Gallery lightbox (native <dialog> handles Esc + focus)
+const lightbox = document.getElementById('lightbox');
+const lightboxImg = document.getElementById('lightbox-img');
+const photos = [...document.querySelectorAll('.gallery-grid img')];
+let photoIndex = 0;
 
-function moveSlide(direction) {
-  const track = document.querySelector('.gallery-track');
-  const images = track.querySelectorAll('img');
-  const totalImages = images.length;
-  
-  currentSlide = (currentSlide + direction + totalImages) % totalImages;
-  updateSlider();
+function showPhoto(step) {
+  photoIndex = (photoIndex + step + photos.length) % photos.length;
+  lightboxImg.src = photos[photoIndex].src;
+  lightboxImg.alt = photos[photoIndex].alt;
 }
 
-function updateSlider() {
-  const track = document.querySelector('.gallery-track');
-  const offset = currentSlide * (100 / 3);
-  track.style.transform = `translateX(-${offset}%)`;
-  
-  const dots = document.querySelectorAll('.dot');
-  dots.forEach((dot, index) => {
-    dot.classList.toggle('active', index === currentSlide);
-  });
-}
+photos.forEach((img, i) => img.addEventListener('click', () => {
+  photoIndex = i;
+  showPhoto(0);
+  lightbox.showModal();
+}));
 
-function createDots() {
-  const dotsContainer = document.querySelector('.slider-dots');
-  const track = document.querySelector('.gallery-track');
-  const images = track.querySelectorAll('img');
-  
-  images.forEach((_, index) => {
-    const dot = document.createElement('span');
-    dot.classList.add('dot');
-    if (index === 0) dot.classList.add('active');
-    dot.onclick = () => {
-      currentSlide = index;
-      updateSlider();
-      resetAutoSlide();
-    };
-    dotsContainer.appendChild(dot);
-  });
-}
-
-function startAutoSlide() {
-  autoSlideInterval = setInterval(() => {
-    moveSlide(1);
-  }, 4000);
-}
-
-function resetAutoSlide() {
-  clearInterval(autoSlideInterval);
-  startAutoSlide();
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  createDots();
-  updateSlider();
-  startAutoSlide();
+lightbox.addEventListener('click', (e) => { if (e.target === lightbox) lightbox.close(); });
+document.addEventListener('keydown', (e) => {
+  if (!lightbox.open) return;
+  if (e.key === 'ArrowRight') showPhoto(1);
+  if (e.key === 'ArrowLeft') showPhoto(-1);
 });
 
 // document.addEventListener('contextmenu', function (e) {
