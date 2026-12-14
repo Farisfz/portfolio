@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>What Almost a Year of Platform Work at a Start-up Taught Me | Faris Fauzi</title>
+  <meta name="description" content="Lessons from my first year moving from full-stack development into DevOps and platform work: people, consistency, security layers, compliance and making boring things traceable." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <h1>What Almost a Year of Platform Work at a Start-up Taught Me</h1>
+    <p class="meta"><time datetime="2026-12-14">December 14, 2026</time> · 6 min read</p>
+
+    <p>
+      In February 2026 I moved from full-stack development into DevOps. I went from building features in
+      Node.js to looking after the platform those features run on: several Kubernetes clusters, a GitOps
+      setup with ArgoCD, a service mesh, an observability stack, and a data platform that a team of data
+      engineers deploys to every day.
+    </p>
+    <p>
+      It's been almost a year. Here's what I wish someone had told me on day one.
+    </p>
+
+    <h2>1. Most of the job is helping people get unblocked</h2>
+    <p>
+      I expected the hard part to be YAML. Instead, a lot of my tickets looked like this:
+    </p>
+    <ul>
+      <li>"I can't see my project in ArgoCD."</li>
+      <li>"I deployed to dev, but I can't promote it to production. It says forbidden."</li>
+      <li>"My pipeline code changed, but the pod is still running the old version."</li>
+    </ul>
+    <p>
+      None of these are interesting bugs. But each one means someone is stuck and can't ship. If your
+      users are engineers, you're a product team, and access, permissions and "where did my deploy
+      go?" are your product. Treat them that way.
+    </p>
+
+    <h2>2. The one setup that's different is the one that breaks</h2>
+    <p>
+      The "forbidden" promotion above came down to one Kargo project. It split permissions so data
+      engineers couldn't promote to production. The other nine projects didn't have that split. Nobody
+      planned that difference. It was just left over from when that project was set up.
+    </p>
+    <p>
+      I kept seeing this pattern. A service where secrets are wired differently. A chart pulled from a
+      different repo type. A component someone installed by hand and never wrote down. Each one quietly
+      becomes the source of your next incident.
+    </p>
+    <p>
+      So I now like consistency more than clever setups. When I built a microservice boilerplate, the
+      goal wasn't to be smart. It was to make the next service look exactly like the last one.
+    </p>
+
+    <h2>3. Every new connection needs two policies, not one</h2>
+    <p>
+      In a service mesh with strict policies, "add this secret to the service" is never just one change.
+      If the service now calls another service, it usually needs a Kubernetes
+      <code>NetworkPolicy</code> to allow the traffic and an Istio <code>AuthorizationPolicy</code> to
+      allow the identity. If you forget either one, the request fails, and the error doesn't always tell
+      you which layer blocked it.
+    </p>
+    <p>
+      My checklist for any change that "just adds an env var": what does this new value let the service
+      talk to, and are both policies updated for that path in every environment?
+    </p>
+
+    <h2>4. Security is mostly maintenance</h2>
+    <p>
+      The security work I did this year wasn't dramatic. It was things like:
+    </p>
+    <ul>
+      <li>
+        Following along while leaf certificates across the clusters were reissued as ECDSA P-384, and
+        understanding why the issuer chain matters before trusting the rollout.
+      </li>
+      <li>
+        Reading WAF logs from the ingress gateway and deciding which "critical" entries were real attacks
+        and which were legitimate requests that looked suspicious.
+      </li>
+      <li>
+        Fixing npm audit findings across a dozen microservices, one merge request each, without
+        <code>--force</code> and without breaking changes.
+      </li>
+    </ul>
+    <p>
+      None of this makes a good conference talk. But skip it for a few months and you'll have a security
+      problem you can't explain.
+    </p>
+
+    <h2>5. Compliance docs force you to understand the system</h2>
+    <p>
+      I helped write a disaster recovery playbook, a business continuity procedure, and a map from ISO 27001
+      controls to the actual technology we run. I expected paperwork. It turned out to be the fastest way
+      to learn the whole platform, because you can't write "how we recover cluster X" without knowing
+      exactly what lives on cluster X and what depends on it.
+    </p>
+    <p>
+      Some compliance rules also become technical controls. One data-sovereignty requirement says
+      deployments must pull from our internal Git server, not the public URL. That rule is enforced by an
+      admission policy, so a mistake gets rejected at deploy time instead of being found in an audit.
+    </p>
+
+    <h2>6. Make the manual things traceable</h2>
+    <p>
+      A few things I inherited were done by hand. Database schema changes were run directly in MySQL. Apps
+      were installed with <code>helm install</code> from someone's laptop. Docs were spread across a dozen repos.
+    </p>
+    <p>
+      The fix was always the same: put it in Git and give it a history.
+    </p>
+    <ul>
+      <li>Schema changes became versioned Flyway migrations, plus a CI job that checks the SQL syntax.</li>
+      <li>Hand-installed Helm releases became ArgoCD applications, each one diffed against the live cluster first.</li>
+      <li>Service docs went into one MkDocs site, built from each repo's <code>/docs</code> folder.</li>
+    </ul>
+    <p>
+      None of these needed a new platform. They needed the boring, standard tool applied consistently.
+    </p>
+
+    <h2>7. Know your own stack before you need it</h2>
+    <p>
+      At one point I had to stop and ask myself: "Do we actually have central logging?" We run Grafana with
+      Loki, Mimir and Tempo, and I had helped set some of it up. But I couldn't immediately say what was
+      collected, from where, and for how long.
+    </p>
+    <p>
+      That's not a question you want to be answering for the first time during an incident. Now I
+      periodically check what each part of the observability stack actually covers, not what I
+      think it covers.
+    </p>
+
+    <h2>What I'd tell myself in February</h2>
+    <ol>
+      <li>Your users are engineers. Unblocking them is the job.</li>
+      <li>Look for the one setup that's different. That's where the next incident is.</li>
+      <li>Every new connection means two policies, in every environment.</li>
+      <li>If it was done by hand, get it into Git.</li>
+    </ol>
+    <p>
+      Coming from full-stack, I thought DevOps would mostly mean learning new tools. It turned out to be
+      mostly about how systems and teams fit together. The tools are the easy part.
+    </p>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>

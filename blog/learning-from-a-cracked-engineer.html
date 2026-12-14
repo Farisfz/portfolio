@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How to Learn from a Cracked Engineer (Without Slowing Them Down) | Faris Fauzi</title>
+  <meta name="description" content="How I learn from a very strong senior cloud engineer without becoming a constant interruption: reading their changes, doing homework first, and asking better questions." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <h1>How to Learn from a Cracked Engineer (Without Slowing Them Down)</h1>
+    <p class="meta"><time datetime="2026-12-01">December 1, 2026</time> · 5 min read</p>
+
+    <p>
+      When I moved into DevOps this year, I ended up working next to ZK, our senior cloud engineer. ZK is
+      what people online call <em>cracked</em>: the kind of engineer who makes a cluster-wide change in one
+      clean commit, and then you spend an afternoon working out how much thought went into it.
+    </p>
+    <p>
+      Working next to someone like that is the fastest way to grow. It's also easy to waste. If you
+      ask them everything, you slow down the strongest engineer on the team. If you're too shy to ask anything,
+      you learn nothing. Here's what I've figured out about learning from them without being a drag.
+    </p>
+
+    <h2>1. Read their changes like a textbook</h2>
+    <p>
+      ZK's commits are the best documentation our platform has. They're never just "what changed". If you
+      read them closely, they also show what they considered and decided not to do.
+    </p>
+    <p>
+      One example: ZK changed every leaf certificate in our clusters to be issued as ECDSA P-384. In
+      the diff it's a handful of lines. I didn't want to just nod and move on, so I went through it piece
+      by piece:
+    </p>
+    <ul>
+      <li>Why ECDSA instead of RSA, and why P-384 specifically?</li>
+      <li>Which certificates are "leaf" certificates, and why change only those and not the CA?</li>
+      <li>What happens to certificates that are already issued? Do they rotate now or on renewal?</li>
+      <li>What could break? Which clients might not support the new key type?</li>
+    </ul>
+    <p>
+      By the end I understood more about our PKI from that one change than from any tutorial, because
+      it was about <em>our</em> system and the decisions had real consequences.
+    </p>
+
+    <h2>2. Do the homework before you ask</h2>
+    <p>
+      My rule is to spend at least 15 minutes on something before I bring it to ZK. That means reading the
+      manifests, checking the live cluster, searching the docs, and asking an AI assistant to explain it.
+    </p>
+    <p>
+      Then my question changes from:
+    </p>
+    <blockquote>"Hey, how does the cert thing work?"</blockquote>
+    <p>to:</p>
+    <blockquote>
+      "I think the new leaf certs only take effect on renewal, so existing ones stay RSA until they
+      expire. Is that right, or did you force a reissue?"
+    </blockquote>
+    <p>
+      ZK can answer the second question in ten seconds. And if I'm wrong, they can see exactly
+      <em>where</em> I'm wrong, which teaches me more than a full explanation would.
+    </p>
+
+    <h2>3. Batch the small questions</h2>
+    <p>
+      Interruptions are expensive for someone deep in focus. Unless something is urgent or blocking, I
+      keep a running list and bring it all at once. Half the questions answer themselves before I
+      ask them. The ones left are usually the good ones.
+    </p>
+
+    <h2>4. Copy their habits, not just their answers</h2>
+    <p>
+      The answers matter less than how ZK gets to them. The habits I've picked up from watching how they
+      work:
+    </p>
+    <ul>
+      <li><strong>Look at what's actually running</strong> before trusting the config in the repo.</li>
+      <li><strong>Make one change and understand it fully</strong>, instead of five changes you half understand.</li>
+      <li><strong>Think about what breaks</strong> before thinking about what it fixes.</li>
+      <li><strong>Leave the platform more consistent than you found it.</strong></li>
+    </ul>
+    <p>
+      I can't ask ZK to review my thinking every day, but I can ask myself "what would ZK check here?"
+      That question has saved me more than once.
+    </p>
+
+    <h2>5. Write down what you learn and show it</h2>
+    <p>
+      After I work through one of ZK's changes, I write a short note: what changed, why, and what I'd
+      watch for. Sometimes I share it with them. They can correct anything I got wrong in a minute, and
+      the note becomes documentation the next new person on the team can use.
+    </p>
+    <p>
+      That's the best deal I've found: they spend a minute correcting, I learn the topic properly, and the
+      team gets better docs.
+    </p>
+
+    <h2>6. Pay it back</h2>
+    <p>
+      The way to repay a senior isn't flattery. It's becoming someone they don't have to check on. Every
+      ticket I can close myself is time ZK gets back for the hard problems only they can solve. As I get
+      better, I try to do the same thing for the data engineers and developers who come to me with
+      questions.
+    </p>
+
+    <h2>The short version</h2>
+    <ol>
+      <li>Read their changes closely, like a textbook.</li>
+      <li>Do 15 minutes of homework before you ask.</li>
+      <li>Ask specific questions that show what you think, so they can correct it.</li>
+      <li>Batch questions that aren't urgent.</li>
+      <li>Copy their habits, not just their answers.</li>
+      <li>Write it down and let them correct you.</li>
+    </ol>
+    <p>
+      If you get to work beside someone cracked, take full advantage of it. Just make sure you're learning
+      from them and not leaning on them.
+    </p>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>

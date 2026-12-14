@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New to DevOps, Working on Production Clusters: How I Use AI Agents Safely | Faris Fauzi</title>
+  <meta name="description" content="Rules I follow when using an AI coding agent on production Kubernetes and GitOps repos, and the real bugs they caught." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <h1>New to DevOps, Working on Production Clusters: How I Use AI Agents Safely</h1>
+    <p class="meta"><time datetime="2026-09-08">September 8, 2026</time> · 6 min read</p>
+
+    <p>
+      Less than a year ago I moved from full-stack development into DevOps. Now I work on several
+      Kubernetes clusters that run real production workloads, managed through GitOps with ArgoCD. Every merge to
+      <code>main</code> can end up live.
+    </p>
+    <p>
+      I use an AI coding agent for a lot of this work. It reads Helm charts, digs through cluster state
+      and drafts manifests faster than I can. That speed is useful, but it is also the risk. The agent
+      can be confidently wrong, and so can I. Production doesn't care which one of us made the mistake.
+    </p>
+    <p>So I follow a few rules. None of them are clever. Each one has caught a real problem.</p>
+
+    <h2>Rule 1: The agent writes. I decide what ships.</h2>
+    <p>
+      The agent can create and edit any file it wants in my working tree. It is <strong>never</strong> allowed to
+      <code>git commit</code>, <code>git push</code>, or trigger an ArgoCD sync on its own. This applies
+      even if I approved something similar five minutes ago, because each approval covers one action only.
+    </p>
+    <p>
+      I wrote this down in the project instructions the agent reads at the start of every session, so I
+      don't have to repeat it. In one long migration session it wrote dozens of files across several apps
+      and made zero commits. That was the correct outcome.
+    </p>
+    <blockquote>
+      You can review a change before you commit it. You can't take back a sync that already broke prod.
+    </blockquote>
+
+    <h2>Rule 2: "Looks right" is not a check. Diff it against what's live.</h2>
+    <p>
+      My main task was moving apps that someone had installed by hand with <code>helm install</code> into
+      Git so ArgoCD manages them. The obvious approach is to copy the values file from the old repo and
+      sync. That would have gone badly.
+    </p>
+    <p>
+      The values file in the repo had drifted from what was actually running. It had the wrong executor,
+      the wrong storage bucket and no OAuth config. If we had synced it, ArgoCD would have "corrected" a
+      working production app back to a broken config.
+    </p>
+    <p>So the real values come from the cluster, and every rebuilt chart has to match what's live:</p>
+<pre><code># what the release is actually running
+helm get values &lt;release&gt; -n &lt;ns&gt;
+helm get manifest &lt;release&gt; -n &lt;ns&gt; &gt; live.yaml
+
+# what my Git version would render
+helm template &lt;release&gt; ./chart -f values.yaml &gt; git.yaml
+
+diff live.yaml git.yaml</code></pre>
+    <p>
+      For anything that isn't a Helm chart, <code>kubectl diff -f .</code> does the same job. It once
+      caught a doubled <code>=</code> inside a long base64 key blob in a ConfigMap. Both the agent and I
+      had read that file and missed it. The diff didn't miss it.
+    </p>
+
+    <h2>Rule 3: Test claims about the architecture. Don't infer them.</h2>
+    <p>
+      One component looked like a workaround: a small nginx pod serving a hand-copied snapshot of an
+      identity provider's public signing keys. The obvious explanation was that "the cluster can't reach
+      the internet, so someone mirrored the keys locally." The agent suggested it, and it sounded right to
+      me too.
+    </p>
+    <p>Then we tested it. One throwaway pod in the same namespace:</p>
+<pre><code>kubectl run curl-test --rm -it --image=curlimages/curl -- \
+  curl -s -o /dev/null -w "%{http_code}" https://&lt;identity-provider&gt;/keys</code></pre>
+    <p>
+      It returned <code>200</code>. The cluster could reach the internet fine, so the explanation everyone
+      believed was wrong. "A workaround exists, so the restriction must exist" is the kind of reasoning that
+      sounds solid and isn't. I wrote the finding up so nobody repeats the assumption. The real reason the
+      workaround exists is still an open question for the component's owner.
+    </p>
+
+    <h2>Rule 4: Default to manual sync</h2>
+    <p>
+      When an app first comes under ArgoCD, its sync policy is manual, with no <code>automated</code> block.
+      I sync it myself, watch it, and only consider auto-sync after it has been healthy for a while. A few
+      components stay manual permanently because nobody fully understands them yet.
+    </p>
+    <p>
+      Moving to GitOps already changes a lot at once. Adding auto-sync on top means a typo can reach
+      production before anyone sees it.
+    </p>
+
+    <h2>Rule 5: Write down what you learned</h2>
+    <p>
+      The agent forgets everything between sessions unless I write it down. I keep short notes it reads
+      next time: the cluster layout, which clusters reach which, "don't claim egress is blocked, it was
+      tested and isn't", and "if a cluster is unreachable, try once and skip it". This means fewer repeated
+      mistakes and less re-explaining.
+    </p>
+    <p>
+      It turns out the notes help people too. My teammates read them more than the agent does.
+    </p>
+
+    <h2>Things the agent was great at</h2>
+    <ul>
+      <li>Reading a 600-line values file and pointing out the three lines that matter.</li>
+      <li>Rebuilding manifests by hand from live cluster objects, which is tedious and error-prone.</li>
+      <li>
+        Finding non-obvious root causes, such as a Helm repo's huge <code>index.yaml</code> OOM-killing the
+        ArgoCD repo server. The fix was switching the dependency to an OCI chart registry.
+      </li>
+      <li>Writing the findings doc after the work was done, which I would have skipped.</li>
+    </ul>
+
+    <h2>The takeaway</h2>
+    <p>
+      An AI agent doesn't replace experience. It makes you faster, in whatever direction you're already
+      going. My job is to make sure that direction is "verified against reality" and not "looks fine to
+      me". The rules are boring: diff before you trust, test before you believe, review before you commit.
+      They work no matter who wrote the change.
+    </p>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>

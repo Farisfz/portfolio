@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One Pipeline, Many Repos: Building Reusable GitLab CI Components | Faris Fauzi</title>
+  <meta name="description" content="How we replaced copy-pasted .gitlab-ci.yml files with versioned GitLab CI/CD components: inputs, pinned versions, built-in security scanning and the version drift we still fight." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <h1>One Pipeline, Many Repos: Building Reusable GitLab CI Components</h1>
+    <p class="meta"><time datetime="2026-10-27">October 27, 2026</time> · 7 min read</p>
+
+    <p>
+      We have a lot of repos. There are more than fifteen backend microservices, several frontends, a handful of data
+      pipelines, and infrastructure repos. Every one of them needs CI: lint, test, scan, build an image,
+      sign it.
+    </p>
+    <p>
+      The easy way is to copy a working <code>.gitlab-ci.yml</code> into each new repo. It works on day one.
+      By month six you have twenty slightly different pipelines. Some scan images, some don't, and nobody
+      knows which one is "correct".
+    </p>
+    <p>
+      So we did it differently. All our pipeline logic lives in <strong>one repo of reusable GitLab CI/CD
+      components</strong>, and each service just includes it.
+    </p>
+
+    <h2>What a service's pipeline looks like now</h2>
+    <p>This is roughly the whole CI file for one of our backend services:</p>
+<pre><code>include:
+  - component: $CI_SERVER_FQDN/infra/ci-templates/security@v1.8.6
+  - component: $CI_SERVER_FQDN/infra/ci-templates/mcs@v1.8.6
+    inputs:
+      dockerfile: Dockerfile
+      validate_script: |
+        npm ci
+        npm run lint
+        npm run check
+        npm run test</code></pre>
+    <p>
+      That's it. Those few lines give the service a full pipeline:
+    </p>
+    <ul>
+      <li><strong>Validate:</strong> lint, type-check and tests.</li>
+      <li><strong>Scan the code:</strong> Semgrep for risky patterns, Gitleaks for committed secrets, Trivy for vulnerable dependencies.</li>
+      <li><strong>Build:</strong> a container image built with BuildKit, with no Docker-in-Docker.</li>
+      <li><strong>Scan the image:</strong> Trivy again, this time on the built image, plus an SBOM (a list of everything inside it).</li>
+      <li><strong>Sign:</strong> Cosign signs the image, so we can later prove it came from our pipeline.</li>
+    </ul>
+    <figure>
+      <img src="../assets/blog-ci-pipeline.png"
+        alt="GitLab pipeline graph: gitleaks, semgrep and trivy-scan in the security stage, then build-image, trivy-image-scan and cosign-sign, all passed" />
+      <figcaption>
+        A real release pipeline for one of our services, built entirely from the shared components: six jobs,
+        about four and a half minutes. Release tags skip lint and tests because those already ran on the merge
+        request.
+      </figcaption>
+    </figure>
+    <p>
+      The service's own repo has no YAML to maintain. If we improve a scan, every service gets the
+      improvement on its next upgrade.
+    </p>
+
+    <h2>Components, not copy-paste</h2>
+    <p>
+      GitLab CI/CD components are pipeline files that declare their own <strong>inputs</strong>, much like
+      function parameters. A component starts with a <code>spec</code> block:
+    </p>
+<pre><code>spec:
+  inputs:
+    dockerfile:
+      default: "Dockerfile"
+    skip_validate:
+      type: boolean
+      default: false
+    trivy_severity:
+      description: "Severity levels to fail on"
+      default: "CRITICAL,HIGH"
+    cosign_version:
+      default: "v2.6.5"
+      regex: '^v2\.6\.5$'
+---
+# ...jobs use $[[ inputs.dockerfile ]] etc.</code></pre>
+    <p>Here's why this is better than a plain <code>include:</code> of a YAML file:</p>
+    <ul>
+      <li><strong>Defaults:</strong> most services don't pass anything except their test commands.</li>
+      <li><strong>Types:</strong> a boolean input rejects <code>"ture"</code> before the pipeline even starts.</li>
+      <li>
+        <strong>Regex:</strong> some inputs only accept exact values. The Cosign version above can't be
+        changed by a service. Upgrading it is a deliberate change in the component, not a quiet one-line
+        override somewhere.
+      </li>
+    </ul>
+
+    <h2>Version your pipeline like software</h2>
+    <p>
+      The <code>@v1.8.6</code> at the end of each include matters. The components repo is released with
+      Git tags, just like a library. A service pins a version and upgrades when it's ready.
+    </p>
+    <p>
+      Without pinning, a change to a shared template hits every repo at once. A bad commit there can break
+      every service's pipeline in the middle of a release. With pinning, a template change is safe to ship,
+      and services adopt it one at a time.
+    </p>
+    <p>
+      We apply the same idea <em>inside</em> the components. Every tool image is pinned by version
+      <strong>and</strong> digest, like
+      <code>trivy:0.73.0@sha256:7cce...</code>. A tag can be overwritten. A digest can't. Your security
+      scanner is the last thing you want silently swapped out.
+    </p>
+
+    <h2>Security on by default, with escape hatches</h2>
+    <p>
+      Because the scans live in the shared component, a new service gets them automatically. Nobody has to
+      remember to add Trivy. Opting out takes deliberate work.
+    </p>
+    <p>
+      But real projects sometimes need a way out, so every check has one, and each one is visible:
+    </p>
+    <ul>
+      <li><code>SKIP_VALIDATE</code>, <code>SKIP_FS_SCAN</code> and <code>SKIP_IMAGE_SCAN</code> variables for emergencies.</li>
+      <li><code>trivy_exit_code: 0</code> to make scans warn instead of fail while a team works through findings.</li>
+      <li>A <code>.trivyignore</code> file in the service repo for accepted risks, so they're reviewed in a merge request instead of hidden.</li>
+    </ul>
+    <p>
+      Scan reports are also kept as pipeline artifacts for <strong>three years</strong>. That's configured
+      in the component too, so audit evidence doesn't depend on each team remembering to keep it.
+    </p>
+
+    <h2>Not every repo is a microservice</h2>
+    <p>One component can't fit everything, so we have a small set, one per type of delivery:</p>
+    <ul>
+      <li><code>mcs</code>: backend microservices.</li>
+      <li><code>security</code>: code scanning, included alongside the others.</li>
+      <li><code>data-workload</code>: data pipelines. It builds, scans and signs the image, then stops. Deployment happens through GitOps, so CI never touches the cluster.</li>
+      <li><code>cf-worker</code>: frontends deployed to Cloudflare.</li>
+      <li><code>iac-security</code>: scanning for infrastructure code.</li>
+      <li><code>docs-trigger</code>: a small one that rebuilds our central docs site whenever a service merges changes under <code>docs/</code>.</li>
+    </ul>
+    <p>
+      <code>docs-trigger</code> shows how small a component can be: around fifteen lines, with a
+      <code>changes: docs/**/*</code> rule so it only runs when docs actually change. It doesn't need a
+      token either, because the downstream pipeline runs as the person who merged.
+    </p>
+
+    <h2>Small speed-ups, applied everywhere</h2>
+    <p>
+      Shared templates are also the place for small optimisations that nobody would add to twenty repos
+      by hand:
+    </p>
+<pre><code>.mcs-base:
+  interruptible: true        # a newer push cancels the old pipeline
+  variables:
+    GIT_DEPTH: 20            # don't clone the whole history
+    FF_USE_FASTZIP: "true"   # faster artifact/cache compression</code></pre>
+    <p>
+      Each one is small. Across every pipeline in every repo, they add up.
+    </p>
+
+    <h2>The honest part: version drift</h2>
+    <p>
+      Pinning has a cost. When I last checked, our backend services were all on <code>v1.8.6</code>, while
+      the components repo had already released <code>v1.11.0</code>. The improvements are there, but
+      nothing makes services upgrade.
+    </p>
+    <p>
+      The same goes for the docs. The README still described a deploy step that the backend component had
+      since dropped. Shared templates need the same attention as any other shared library:
+    </p>
+    <ul>
+      <li>A changelog, so teams know what they get by upgrading.</li>
+      <li>Some way to bump many repos at once, such as a script or a bot that opens the upgrade merge requests.</li>
+      <li>Real tests. Right now the components repo's own pipeline only checks that each file is valid YAML. That catches typos, not broken pipelines.</li>
+    </ul>
+    <p>
+      This is what we're working on next. It's still much better than twenty copy-pasted pipelines,
+      because now the drift is <em>visible</em>: you can see exactly which version every repo is on.
+    </p>
+
+    <h2>If you want to do the same</h2>
+    <ol>
+      <li>Move pipeline logic into one components repo, and keep each service's CI file to a few lines.</li>
+      <li>Give each component typed inputs with sensible defaults.</li>
+      <li>Release components with Git tags, and have services pin a version.</li>
+      <li>Pin tool images by digest, not just by tag.</li>
+      <li>Turn security scans on by default, with escape hatches that are visible and reviewable.</li>
+      <li>Plan for upgrades from day one: a changelog, automated bumps and real tests.</li>
+    </ol>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>

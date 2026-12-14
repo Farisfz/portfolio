@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>What ISO 27001 Actually Means for a DevOps Engineer | Faris Fauzi</title>
+  <meta name="description" content="How to map ISO 27001 controls to the tools you already run, from GitOps and Vault to Trivy and Grafana, and what auditors actually want to see as evidence." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <h1>What ISO 27001 Actually Means for a DevOps Engineer</h1>
+    <p class="meta"><time datetime="2026-10-06">October 6, 2026</time> · 7 min read</p>
+
+    <p>
+      When I first heard our company was working on ISO 27001, I assumed it was a management thing: policies,
+      signatures, a binder somewhere. Then I was asked to help map the standard to our actual infrastructure,
+      and I realised a big part of it lands directly on DevOps.
+    </p>
+    <p>
+      Here's what I wish I'd known going in, written for engineers rather than auditors.
+    </p>
+
+    <h2>ISO 27001 in one minute</h2>
+    <p>
+      ISO/IEC 27001 is a standard for running an <strong>information security management system</strong>
+      (ISMS). It has two parts:
+    </p>
+    <ul>
+      <li>
+        <strong>The management clauses:</strong> how you identify risks, set objectives, review, and improve.
+        This is mostly process.
+      </li>
+      <li>
+        <strong>Annex A:</strong> a list of 93 controls in the 2022 version, grouped into organisational,
+        people, physical and <em>technological</em> controls. This is where DevOps comes in.
+      </li>
+    </ul>
+    <p>
+      The important part: ISO 27001 doesn't tell you <em>which tools</em> to use. It says things like "access
+      to systems shall be restricted" or "changes shall be controlled". Turning that into something real is
+      your job.
+    </p>
+
+    <h2>The compliance map: control → tool → evidence</h2>
+    <p>
+      The most useful thing we produced was a simple table. For each relevant control, it answers three
+      questions:
+    </p>
+    <ol>
+      <li><strong>What does the control ask for?</strong> In plain words.</li>
+      <li><strong>Which tools actually do it?</strong> Not "we plan to", but what's running in production.</li>
+      <li><strong>What's the evidence?</strong> Where an auditor can look to see it working.</li>
+    </ol>
+    <p>
+      The third column is the one engineers forget. "We use Vault" is a claim. "Here's the Vault audit log
+      and the policy that restricts who can read production secrets" is evidence.
+    </p>
+
+    <h2>What it looks like for a Kubernetes and GitOps platform</h2>
+    <p>
+      Here's a simplified version of the kind of mapping we built. The control numbers are from Annex A of
+      ISO 27001:2022.
+    </p>
+
+    <p><strong>Access control (A.5.15, A.5.18, A.8.2)</strong></p>
+    <ul>
+      <li><em>Asks:</em> only the right people get access, and privileged access is limited.</li>
+      <li><em>Tools:</em> Kubernetes RBAC, ArgoCD RBAC and AppProjects, Vault policies, and time-limited access for admin work on the cluster.</li>
+      <li><em>Evidence:</em> RBAC definitions in Git, access request records, Vault audit logs.</li>
+    </ul>
+
+    <p><strong>Change management (A.8.32)</strong></p>
+    <ul>
+      <li><em>Asks:</em> changes are reviewed, approved and traceable.</li>
+      <li><em>Tools:</em> GitOps. Every change goes through a merge request, ArgoCD applies it, and Kargo handles promotion between environments.</li>
+      <li><em>Evidence:</em> Git history and merge request approvals. This is where GitOps really shines, because the audit trail is a side effect of how you already work.</li>
+    </ul>
+
+    <p><strong>Secure development and supply chain (A.8.25, A.8.28, A.8.8)</strong></p>
+    <ul>
+      <li><em>Asks:</em> security is built into development, and vulnerabilities are managed.</li>
+      <li><em>Tools:</em> CI pipelines with Semgrep, Gitleaks and Trivy, Cosign image signing, and Kyverno policies at deploy time.</li>
+      <li><em>Evidence:</em> scan reports kept as pipeline artifacts, signed image digests, policy reports.</li>
+    </ul>
+
+    <p><strong>Network security (A.8.20 – A.8.22)</strong></p>
+    <ul>
+      <li><em>Asks:</em> networks are secured and segregated.</li>
+      <li><em>Tools:</em> Kubernetes NetworkPolicies, Istio AuthorizationPolicies and mTLS, a WAF at the edge, and DDoS protection.</li>
+      <li><em>Evidence:</em> policy manifests in Git, WAF logs.</li>
+    </ul>
+
+    <p><strong>Logging and monitoring (A.8.15, A.8.16)</strong></p>
+    <ul>
+      <li><em>Asks:</em> activity is logged, logs are protected, and someone actually watches.</li>
+      <li><em>Tools:</em> OpenTelemetry, Grafana, Loki, Mimir and Tempo, plus runtime detection with Falco.</li>
+      <li><em>Evidence:</em> retention settings, dashboards, alert rules and their history.</li>
+    </ul>
+
+    <p><strong>Backup and continuity (A.8.13, A.5.29, A.5.30)</strong></p>
+    <ul>
+      <li><em>Asks:</em> data is backed up, and you can keep running or recover after a disruption.</li>
+      <li><em>Tools:</em> database replication, offsite encrypted backups, secrets-store snapshots, and a DR site.</li>
+      <li><em>Evidence:</em> backup job history, and above all <strong>DR test records</strong> showing the recovery actually worked.</li>
+    </ul>
+
+    <p><strong>Documented procedures (A.5.37)</strong></p>
+    <ul>
+      <li><em>Asks:</em> operating procedures are written down and available.</li>
+      <li><em>Tools:</em> runbooks, a DR playbook and a docs site, all version-controlled.</li>
+      <li><em>Evidence:</em> the documents themselves, with their change history.</li>
+    </ul>
+
+    <h2>What I learned doing this</h2>
+
+    <p><strong>1. GitOps is a compliance tool, not just a deployment tool.</strong></p>
+    <p>
+      Change control, access review and audit trails are the hardest things to prove when they live in
+      someone's terminal history. When they live in Git, you get the evidence for free. Bringing hand-installed
+      apps under ArgoCD didn't just make deployments nicer. It closed compliance gaps.
+    </p>
+
+    <p><strong>2. "We have the tool" isn't the same as "the control works".</strong></p>
+    <p>
+      Having a backup tool doesn't satisfy a backup control. A tested restore does. A DR site doesn't prove
+      continuity. A DR drill with measured recovery times does. Auditors ask "show me", so plan for evidence,
+      not just for tools.
+    </p>
+
+    <p><strong>3. Writing the map shows you the gaps.</strong></p>
+    <p>
+      Going control by control forces honest questions. Who actually reviews these alerts? How long do we
+      keep these logs? Is this policy enforced, or just written down? Several items on our to-do list came
+      straight out of filling in that table.
+    </p>
+
+    <p><strong>4. Turn rules into code where you can.</strong></p>
+    <p>
+      Some requirements become technical controls. For example, if a regulation says data must stay
+      in-country, an admission policy can reject any deployment that pulls from an external source. A policy
+      enforced by code doesn't depend on anyone remembering it.
+    </p>
+
+    <p><strong>5. Keep evidence long enough.</strong></p>
+    <p>
+      Audits look back over a long period. If your scan reports expire after 30 days, you have nothing to show
+      for the year. We set security scan artifacts to be kept for years, in the shared CI templates, so no
+      team has to remember.
+    </p>
+
+    <h2>Where to start</h2>
+    <ol>
+      <li>Get the list of Annex A technological controls (the A.8 section) and read it once, end to end.</li>
+      <li>Make a three-column table: control, tools, evidence.</li>
+      <li>Fill it in honestly, and mark the gaps.</li>
+      <li>For each gap, ask whether a policy, a pipeline step or a Git workflow can close it automatically.</li>
+      <li>Test what matters, like restores and DR, and keep the records.</li>
+    </ol>
+    <p>
+      ISO 27001 turned out to be less about paperwork and more about proving that the platform does what we
+      say it does. That's what good engineering should be able to do anyway.
+    </p>
+    <p class="meta">
+      Note: this is a practical view from an engineer, not legal or certification advice. Your auditor and
+      your risk assessment decide which controls apply to you.
+    </p>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>

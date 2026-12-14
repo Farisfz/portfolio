@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One ArgoCD, Many Clusters: Running GitOps from a Management Cluster | Faris Fauzi</title>
+  <meta name="description" content="How we run a single ArgoCD on a management cluster to deploy to many workload clusters: cluster labels, ApplicationSets, layered values, app-of-apps, AppProjects and the trade-offs." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <h1>One ArgoCD, Many Clusters: Running GitOps from a Management Cluster</h1>
+    <p class="meta"><time datetime="2026-08-18">August 18, 2026</time> · 8 min read</p>
+
+    <p>
+      Our platform runs on several Kubernetes clusters: application clusters for dev, staging and production,
+      data platform clusters for staging and production, a management cluster for shared tooling, and a
+      disaster recovery (DR) site. All of them are deployed from Git through ArgoCD.
+    </p>
+    <p>
+      But there's only <strong>one</strong> ArgoCD. It runs on the management cluster and deploys to every
+      other cluster remotely. This is usually called a <em>hub-and-spoke</em> design. Here's how it works,
+      why we chose it, and where it has caused problems.
+    </p>
+
+    <h2>Hub and spoke in one picture</h2>
+<pre><code>                 ┌──────────── Git (internal) ────────────┐
+                 │  argocd/  applications/  values/        │
+                 └───────────────────┬─────────────────────┘
+                                     │ pulls
+                       ┌─────────────▼─────────────┐
+                       │  management cluster (hub) │
+                       │  ArgoCD · Vault · Kargo   │
+                       └──┬───────┬───────┬──────┬─┘
+                deploys   │       │       │      │
+                  ┌───────▼┐ ┌────▼───┐ ┌─▼────┐ ┌▼────────┐
+                  │app dev │ │app stg │ │app   │ │data stg │ ...
+                  └────────┘ └────────┘ │prod  │ │data prod│
+                                        └──────┘ └─────────┘</code></pre>
+    <p>
+      The workload clusters (the spokes) don't run ArgoCD. They only run what ArgoCD deploys to them.
+    </p>
+
+    <h2>Why one hub instead of an ArgoCD per cluster?</h2>
+    <ul>
+      <li><strong>One place to look.</strong> One UI shows every app in every environment, and you can see drift across all of them.</li>
+      <li><strong>One place for credentials.</strong> Git repo credentials live as Secrets in the hub's <code>argocd</code> namespace, and nowhere else. They're never committed to Git.</li>
+      <li><strong>One place for guardrails.</strong> RBAC, AppProjects and admission policies are defined once.</li>
+      <li><strong>Less to upgrade.</strong> We upgrade one ArgoCD, not six.</li>
+    </ul>
+    <p>
+      The same idea applies to secrets. Vault also runs on the management cluster, and the workload
+      clusters read from it through the Vault Secrets Operator. The management cluster holds the
+      important control-plane pieces, and the spokes stay simple.
+    </p>
+
+    <h2>Step 1: Register clusters with labels</h2>
+    <p>
+      ArgoCD knows about a cluster through a Secret labelled <code>argocd.argoproj.io/secret-type: cluster</code>.
+      The useful part is adding our own labels to that Secret:
+    </p>
+<pre><code>apiVersion: v1
+kind: Secret
+metadata:
+  name: main-data-production
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+    site: main          # main or dr
+    team: data          # app, data, infra
+    environment: production
+stringData:
+  name: main-data-production
+  server: https://&lt;cluster-api&gt;:&lt;port&gt;
+  config: ...          # auth, kept out of Git</code></pre>
+    <p>
+      Three labels, <code>site</code>, <code>team</code> and <code>environment</code>, describe every cluster
+      we have. Everything else is built from them.
+    </p>
+
+    <h2>Step 2: One ApplicationSet deploys to every cluster</h2>
+    <p>
+      Shared tooling like cert-manager, Istio, Kyverno, the OpenTelemetry collector and Vault Secrets
+      Operator needs to be on every cluster. We don't write a separate Application for each cluster. We write one
+      <code>ApplicationSet</code> with the <strong>cluster generator</strong>:
+    </p>
+<pre><code>apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: cert-manager
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusters: {}        # one Application per registered cluster
+  template:
+    metadata:
+      name: '{{ .metadata.labels.site }}-{{ .metadata.labels.team }}-{{ .metadata.labels.environment }}-cert-manager'
+    spec:
+      project: platform
+      sources:
+        - repoURL: &lt;internal-git&gt;/infrastructure.git
+          ref: values
+        - repoURL: https://charts.jetstack.io
+          chart: cert-manager
+          targetRevision: 1.16.5
+          helm:
+            ignoreMissingValueFiles: true
+            valueFiles:
+              - $values/values/shared/{{ .metadata.labels.team }}-{{ .metadata.labels.environment }}/cert-manager/values.yaml
+              - $values/values/{{ .metadata.labels.site }}/{{ .metadata.labels.team }}-{{ .metadata.labels.environment }}/cert-manager/values.yaml
+      destination:
+        server: '{{ .server }}'
+        namespace: cert-manager</code></pre>
+    <p>
+      Register a new cluster with the right labels, and it gets all the shared tooling automatically, each
+      piece with a predictable name like <code>main-data-production-cert-manager</code>.
+    </p>
+
+    <h2>Step 3: Layer the values</h2>
+    <p>
+      The <code>valueFiles</code> list is where the labels pay off. Values are layered from general to specific:
+    </p>
+<pre><code>values/
+├── shared/data-production/cert-manager/values.yaml   # same at every site
+├── main/data-production/cert-manager/values.yaml     # main site only
+└── dr/data-production/cert-manager/values.yaml       # DR site only</code></pre>
+    <p>
+      <code>ignoreMissingValueFiles: true</code> means a layer is optional. Most apps only have a shared
+      file, and a site-specific file exists only when that site really differs. There's even a
+      <code>values-standby.yaml</code> layer for settings that only apply when a site is the standby.
+    </p>
+    <p>
+      <code>missingkey=error</code> matters too. If a cluster Secret is missing a label, the template fails
+      loudly instead of quietly generating an app named <code>--cert-manager</code>.
+    </p>
+
+    <h2>Step 4: App-of-apps to tie it together</h2>
+    <p>
+      Someone still has to create the ApplicationSets. That's the <em>app-of-apps</em> pattern. One root
+      Application points at a folder of other Applications, and each of those points at a folder of apps:
+    </p>
+<pre><code>root-app-of-apps                 (path: argocd/)
+├── platform-shared-app-of-apps   → applications/platform-shared/  (cert-manager, istio, kyverno, ...)
+├── platform-app-of-apps          → applications/platform/
+├── security-app-of-apps          → applications/security/          (falco, kyverno baseline, ...)
+├── dev / staging / production    → app workloads per environment
+└── data-prod-app-of-apps         → the data platform's own repo</code></pre>
+    <p>
+      Bootstrapping a fresh hub becomes "install ArgoCD, apply the root, wait." Everything else
+      comes from Git.
+    </p>
+    <p>
+      DR follows the same pattern. A separate <code>dr-root-app-of-apps</code> points at
+      <code>argocd/dr/</code>, and the DR clusters are registered with <code>site: dr</code>, so the same
+      ApplicationSets pick up DR-specific values without copying any app definitions.
+    </p>
+
+    <h2>Step 5: AppProjects as guardrails</h2>
+    <p>
+      With one ArgoCD deploying everywhere, you need limits. Each team's apps live in an
+      <code>AppProject</code> that allowlists two things:
+    </p>
+    <ul>
+      <li><strong><code>sourceRepos</code></strong>: which Git repos the apps may pull from.</li>
+      <li><strong><code>destinations</code></strong>: which cluster and namespace pairs they may deploy to.</li>
+    </ul>
+    <p>
+      So a data app can't accidentally deploy into the app production cluster, and the platform project
+      decides exactly which namespaces on which clusters it controls.
+    </p>
+    <p>
+      The downside of an allowlist is that anything not on the list is blocked, even by accident. When I
+      started on our data platform, one group of apps hadn't deployed for months. The cause was a single
+      wrong folder name in the allowlist, so ArgoCD refused to use the repo. One small fix got everything
+      deploying again. Lesson: if an app won't deploy at all, check its AppProject before anything else.
+    </p>
+
+    <h2>The trade-offs</h2>
+    <p>The hub design isn't free. Here's what we had to deal with.</p>
+    <ul>
+      <li>
+        <strong>The hub becomes critical.</strong> If the management cluster is down, nothing deploys
+        anywhere. Running workloads keep running, but you can't ship fixes. That's why DR has its own root and
+        its own management side.
+      </li>
+      <li>
+        <strong>The hub must reach every API server.</strong> Network paths and firewall rules from the
+        management cluster to each spoke are part of the design, not an afterthought. Different clusters can
+        even sit behind different VPNs for humans.
+      </li>
+      <li>
+        <strong>One repo-server renders everything.</strong> Every chart for every cluster goes through the
+        hub's <code>argocd-repo-server</code>. We saw it get OOM-killed by a large classic Helm repo
+        <code>index.yaml</code>. The fix was pulling that chart from an OCI registry instead. Size the
+        repo-server for the whole estate, not for one cluster.
+      </li>
+      <li>
+        <strong>RBAC is shared.</strong> One ArgoCD means one RBAC config for everyone. When a data engineer
+        "can't see the project", the answer is usually an AppProject role or group mapping on the hub, not
+        something on their cluster.
+      </li>
+      <li>
+        <strong>Be careful with auto-sync.</strong> Shared tooling uses <code>prune</code> and
+        <code>selfHeal</code>, so one bad commit to a shared values file reaches every cluster. Review
+        shared changes as if they affect production everywhere, because they do. Newly migrated apps start on
+        manual sync until they've proven healthy.
+      </li>
+    </ul>
+
+    <h2>Would I do it again?</h2>
+    <p>
+      Yes. For a small team running many clusters, having one place to see, secure and upgrade everything
+      is worth more than the extra resilience of one ArgoCD per cluster. The key is to treat the hub like the
+      critical system it is: plan for DR, size the repo-server for everything, and use AppProjects as real
+      guardrails.
+    </p>
+    <p>If you're setting this up yourself, the short version:</p>
+    <ol>
+      <li>Register clusters with meaningful labels such as site, team and environment.</li>
+      <li>Use ApplicationSets with the cluster generator for anything that runs everywhere.</li>
+      <li>Layer values from shared to site-specific, and use <code>ignoreMissingValueFiles</code>.</li>
+      <li>Bootstrap everything from a single root app-of-apps.</li>
+      <li>Fence each team in with an AppProject's <code>sourceRepos</code> and <code>destinations</code>.</li>
+    </ol>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>

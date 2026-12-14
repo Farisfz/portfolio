@@ -918,3 +918,107 @@ body.dark-mode .btn-color-1:hover {
 .project-logo img {
   width: 70%;
 }
+
+/* BLOG */
+
+#blog {
+  height: fit-content;
+  padding-bottom: 4rem;
+}
+
+.blog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 800px;
+  margin: 2rem auto 0;
+}
+
+.blog-card {
+  display: block;
+  text-align: left;
+  color: inherit;
+}
+
+.blog-card:hover {
+  text-decoration: none;
+  color: inherit;
+}
+
+.blog-card p { margin: 0.75rem 0; }
+
+.blog-more {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* BLOG POST PAGE */
+
+.post {
+  max-width: 720px;
+  margin: 2rem auto 6rem;
+  padding: 0 1.25rem;
+  line-height: 1.8;
+}
+
+.post h1 { font-size: 2.4rem; line-height: 1.25; margin: 0.5rem 0 1rem; }
+.post h2 { font-size: 1.5rem; margin: 2.5rem 0 0.75rem; }
+.post p, .post li { margin-bottom: 1rem; font-size: 1.05rem; }
+.post ul, .post ol { padding-left: 1.5rem; }
+.post .back { color: var(--accent); font-weight: 600; }
+.post .meta { font-size: 0.9rem; }
+
+.post code {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.9em;
+  background: rgba(1, 135, 134, 0.1);
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.3rem;
+}
+
+.post pre {
+  background: #1e1e1e;
+  color: #e6e6e6;
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  margin-bottom: 1.25rem;
+}
+
+.post pre code { background: none; padding: 0; color: inherit; }
+
+.post blockquote {
+  border-left: 4px solid var(--accent);
+  padding-left: 1rem;
+  margin: 1.5rem 0;
+  font-style: italic;
+}
+
+@media screen and (max-width: 600px) {
+  .post h1 { font-size: 1.8rem; }
+}
+
+.blog-see-more {
+  display: block;
+  width: fit-content;
+  margin: 2rem auto 0;
+  font-weight: 500;
+  color: var(--accent) !important;
+}
+
+.blog-see-more span {
+  display: inline-block;
+  transition: transform 250ms ease;
+}
+
+.blog-see-more:hover {
+  text-decoration: none;
+}
+
+.blog-see-more:hover span {
+  transform: translateX(4px);
+}
+
+.post figure { margin: 1.5rem 0 2rem; }
+.post figure img { width: 100%; border-radius: 0.75rem; display: block; }
+.post figcaption { font-size: 0.85rem; text-align: center; margin-top: 0.5rem; color: rgb(120, 120, 120); }

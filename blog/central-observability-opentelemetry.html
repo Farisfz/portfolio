@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One Grafana for Every Cluster: Central Logs, Metrics and Traces with OpenTelemetry | Faris Fauzi</title>
+  <meta name="description" content="How we send logs, metrics and traces from every Kubernetes cluster to one central Grafana, Loki, Mimir and Tempo stack using an OpenTelemetry Collector on each cluster." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <h1>One Grafana for Every Cluster: Central Logs, Metrics and Traces with OpenTelemetry</h1>
+    <p class="meta"><time datetime="2026-11-17">November 17, 2026</time> · 8 min read</p>
+
+    <p>
+      In an <a class="inline-link" href="argocd-hub-and-spoke.html">earlier post</a> I wrote about running one
+      ArgoCD on a management cluster to deploy to all our other clusters. We do the same thing for
+      observability. Every cluster sends its logs, metrics and traces to one place, and we look at all of
+      it in one Grafana.
+    </p>
+    <p>
+      The key piece is an <strong>OpenTelemetry Collector on every cluster</strong>. Here's how it's wired,
+      what the collector does before it sends anything, and the trade-offs.
+    </p>
+
+    <h2>The shape of it</h2>
+<pre><code>  each workload cluster                         management cluster (hub)
+ ┌──────────────────────────┐                 ┌──────────────────────────────┐
+ │ apps ──OTLP──┐            │                 │                              │
+ │ node logs ───┤            │   logs   ─────▶ │  Loki   ──┐                  │
+ │ kubelet ─────┼─▶ OTel     │   metrics ────▶ │  Mimir  ──┼──▶  Grafana      │
+ │ /metrics ────┤  Collector │   traces  ────▶ │  Tempo  ──┘                  │
+ │ k8s API ─────┘ (daemonset)│                 │  (object storage behind)     │
+ └──────────────────────────┘                 └──────────────────────────────┘</code></pre>
+    <ul>
+      <li><strong>Loki</strong> stores logs.</li>
+      <li><strong>Mimir</strong> stores metrics. It's Prometheus-compatible, but built to scale and keep data long-term.</li>
+      <li><strong>Tempo</strong> stores traces.</li>
+      <li><strong>Grafana</strong> queries all three.</li>
+    </ul>
+    <p>
+      Together they're often called the <em>LGTM stack</em>. Loki and Mimir keep their data in S3-compatible
+      object storage, so storage is cheap and isn't tied to a single disk.
+    </p>
+    <p>
+      The workload clusters run only a collector, plus kube-state-metrics for Kubernetes object state. No
+      Prometheus, no Loki, no Grafana. They collect and forward, nothing else.
+    </p>
+
+    <h2>Why one collector instead of three agents</h2>
+    <p>
+      The traditional setup is a log shipper, a Prometheus server and a tracing agent, each with its own
+      config, upgrades and quirks. The OpenTelemetry Collector does all three:
+    </p>
+    <ul>
+      <li><strong>One agent</strong> per node handles logs, metrics and traces.</li>
+      <li><strong>One open protocol</strong> (OTLP) means apps aren't tied to a specific backend.</li>
+      <li><strong>One place</strong> to label, filter and enrich data before it leaves the cluster.</li>
+    </ul>
+    <p>That last point is where most of the value is.</p>
+
+    <h2>What the collector gathers</h2>
+    <p>
+      We run it as a <strong>DaemonSet</strong>, one per node, using the official Helm chart. Its presets
+      cover most of what we need:
+    </p>
+<pre><code>mode: daemonset
+presets:
+  logsCollection:        { enabled: true }   # container logs from the node
+  kubernetesAttributes:  { enabled: true }   # add pod, namespace, deployment names
+  kubeletMetrics:        { enabled: true }   # CPU, memory per pod and container
+  hostMetrics:           { enabled: true }   # node-level metrics
+  clusterMetrics:        { enabled: true }   # k8s object state</code></pre>
+    <p>On top of that, it has a few receivers:</p>
+    <ul>
+      <li><strong><code>otlp</code></strong> on ports 4317/4318, for apps that send traces and metrics directly.</li>
+      <li>
+        <strong><code>prometheus</code></strong>, to scrape any pod or service with the usual
+        <code>prometheus.io/scrape</code> annotations. Existing exporters work without changes.
+      </li>
+    </ul>
+
+    <h2>The important part: processing before sending</h2>
+    <p>
+      Every signal goes through a <strong>pipeline</strong> of processors before it's exported. Ours looks like
+      this for metrics:
+    </p>
+<pre><code>service:
+  pipelines:
+    metrics:
+      receivers:  [otlp, prometheus, kubeletstats, hostmetrics, k8s_cluster]
+      processors: [memory_limiter, resourcedetection, k8sattributes,
+                   resource/labels, transform/metrics, filter/metrics, batch]
+      exporters:  [prometheusremotewrite]</code></pre>
+    <p>Here's what each processor is for.</p>
+
+    <p><strong>1. Protect the node: <code>memory_limiter</code></strong></p>
+    <p>
+      The collector runs on every node next to real workloads. If a burst of logs arrives, it should drop
+      data, not get OOM-killed or starve the apps. The memory limiter always goes first.
+    </p>
+
+    <p><strong>2. Label everything: <code>resource/labels</code></strong></p>
+    <p>
+      This one matters most in a multi-cluster setup. Every log line, metric and span gets stamped with
+      where it came from:
+    </p>
+<pre><code>resource/labels:
+  attributes:
+    - { key: site,        value: main,            action: upsert }
+    - { key: team,        value: data,            action: upsert }
+    - { key: environment, value: production,      action: upsert }
+    - { key: cluster,     value: data-production, action: upsert }</code></pre>
+    <p>
+      These are the same <code>site</code> / <code>team</code> / <code>environment</code> labels we use for
+      ArgoCD. So in Grafana, one variable dropdown switches a dashboard between clusters, and a query like
+      <code>{cluster="data-production"}</code> works the same way for logs, metrics and traces.
+    </p>
+    <p>
+      We also copy Kubernetes attributes like pod, namespace and deployment into regular labels with a
+      <code>transform</code> processor, so they're easy to filter on in Loki and Mimir.
+    </p>
+
+    <p><strong>3. Drop the noise: <code>filter</code></strong></p>
+    <p>
+      Not all data is worth paying for. We drop two kinds of things at the source.
+    </p>
+<pre><code>filter/healthchecks:            # traces nobody needs
+  traces:
+    span:
+      - 'IsMatch(attributes["url.path"], "^/(health|healthz|ready|livez|metrics).*")'
+
+filter/metrics:                 # high-volume metrics nobody queries
+  metrics:
+    exclude:
+      match_type: regexp
+      metric_names: ["go_.*", "process_.*", "promhttp_.*", "envoy_.*_bucket"]</code></pre>
+    <p>
+      Health checks run every few seconds on every pod. Without the filter, they'd be most of our traces.
+      Histogram buckets from the service mesh are similar: lots of series, rarely looked at. Dropping them in
+      the collector is far cheaper than storing them and never using them.
+    </p>
+
+    <p><strong>4. Send efficiently: <code>batch</code></strong></p>
+    <p>
+      Batching groups data into larger requests, so fewer, bigger writes go across the network to the hub.
+    </p>
+
+    <h2>Getting data to the hub</h2>
+    <p>Each signal has its own exporter:</p>
+<pre><code>exporters:
+  prometheusremotewrite:              # metrics  → Mimir
+    endpoint: https://&lt;metrics-endpoint&gt;/api/v1/push
+  otlphttp/loki:                      # logs     → Loki (native OTLP)
+    endpoint: https://&lt;logs-endpoint&gt;/otlp
+    sending_queue: { enabled: true, queue_size: 200 }
+    retry_on_failure: { enabled: true, max_elapsed_time: 120s }
+  otlphttp/tempo:                     # traces   → Tempo
+    endpoint: https://&lt;traces-endpoint&gt;</code></pre>
+    <p>
+      On the hub, these endpoints are internal-only routes through the service mesh gateway, one each for
+      logs, traces and metrics. They're not exposed to the internet.
+    </p>
+    <p>
+      The <strong>sending queue and retries</strong> matter more than they look. When the hub restarts or the
+      network has a blip, the collector holds data in memory and retries, so you don't get a gap in your
+      logs.
+    </p>
+
+    <h2>Everything is deployed like everything else</h2>
+    <p>
+      The collector is deployed to every cluster by one ArgoCD ApplicationSet, the same pattern as our other
+      shared tooling. Each cluster's values file mostly differs only in its labels. The collector's
+      credentials come from Vault through the Vault Secrets Operator, not from Git. The DR site gets its own
+      values, including a standby variant.
+    </p>
+    <p>
+      Adding a new cluster to observability is the same as adding it to ArgoCD: register it with the right
+      labels, add a values file, and it starts reporting.
+    </p>
+
+    <h2>Trade-offs and things I'd watch</h2>
+    <ul>
+      <li>
+        <strong>The hub is critical, again.</strong> If the management cluster is down, you lose visibility
+        exactly when you might need it. Retries cover short outages, not long ones. Running the
+        observability stack and the thing it watches on the same cluster has the same problem.
+      </li>
+      <li>
+        <strong>Labels are a contract.</strong> Everything relies on <code>cluster</code>, <code>team</code>
+        and <code>site</code> being correct. A copy-pasted values file with the wrong label sends production
+        data under a staging name, so review them as carefully as code.
+      </li>
+      <li>
+        <strong>One tenant, for now.</strong> Loki, Mimir and Tempo support multi-tenancy through the
+        <code>X-Scope-OrgID</code> header. We currently use a single tenant and separate clusters by labels.
+        It's simpler, but per-team limits and access control would need separate tenants.
+      </li>
+      <li>
+        <strong>Filtering is a judgement call.</strong> Data you drop at the collector is gone. We keep the
+        drop list short and specific, and we revisit it when someone asks "why can't I see X?"
+      </li>
+      <li>
+        <strong>Know what you actually collect.</strong> At one point I had to stop and check: do we really
+        have central logging for everything? A pipeline that's configured isn't the same as coverage you've
+        verified. Check it before an incident does.
+      </li>
+    </ul>
+
+    <h2>The short version</h2>
+    <ol>
+      <li>Run one central LGTM stack (Loki, Grafana, Tempo, Mimir) on a management cluster, backed by object storage.</li>
+      <li>Run an OpenTelemetry Collector as a DaemonSet on every other cluster.</li>
+      <li>In the collector: limit memory, stamp <code>cluster</code>/<code>team</code>/<code>site</code> labels, drop noise, batch.</li>
+      <li>Export with queues and retries, through internal-only endpoints.</li>
+      <li>Deploy it all with GitOps, so a new cluster is observable from the moment it's registered.</li>
+    </ol>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>

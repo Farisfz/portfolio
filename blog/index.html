@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blog | Faris Fauzi</title>
+  <meta name="description" content="Posts by Faris Fauzi on DevOps, Kubernetes, GitOps and learning on the job." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="../index.html#blog">&larr; Home</a>
+    <p class="section__text__p1">Things I've Learned</p>
+    <h1 class="title">Blog</h1>
+    <div class="blog-list">
+      <a class="details-container blog-card" href="lessons-from-my-first-year-in-platform-work.html">
+        <span class="badge">Dec 14, 2026 · 6 min read</span>
+        <h2 class="experience-sub-title">What Almost a Year of Platform Work at a Start-up Taught Me</h2>
+        <p>Moving from full-stack to DevOps: helping people get unblocked, finding the setup that's different, and getting manual work into Git.</p>
+        <span class="blog-more">Read post &rarr;</span>
+      </a>
+      <a class="details-container blog-card" href="learning-from-a-cracked-engineer.html">
+        <span class="badge">Dec 1, 2026 · 5 min read</span>
+        <h2 class="experience-sub-title">How to Learn from a Cracked Engineer (Without Slowing Them Down)</h2>
+        <p>Reading their changes closely, doing homework before asking, and copying habits instead of answers.</p>
+        <span class="blog-more">Read post &rarr;</span>
+      </a>
+      <a class="details-container blog-card" href="central-observability-opentelemetry.html">
+        <span class="badge">Nov 17, 2026 · 8 min read</span>
+        <h2 class="experience-sub-title">One Grafana for Every Cluster: Central Logs, Metrics and Traces with OpenTelemetry</h2>
+        <p>An OpenTelemetry Collector on every cluster that labels, filters and sends everything to one Loki, Mimir, Tempo and Grafana hub.</p>
+        <span class="blog-more">Read post &rarr;</span>
+      </a>
+      <a class="details-container blog-card" href="reusable-gitlab-ci-components.html">
+        <span class="badge">Oct 27, 2026 · 7 min read</span>
+        <h2 class="experience-sub-title">One Pipeline, Many Repos: Building Reusable GitLab CI Components</h2>
+        <p>Replacing copy-pasted pipelines with versioned GitLab CI components: typed inputs, pinned versions, security on by default, and the version drift we still deal with.</p>
+        <span class="blog-more">Read post &rarr;</span>
+      </a>
+      <a class="details-container blog-card" href="iso-27001-for-devops-engineers.html">
+        <span class="badge">Oct 6, 2026 · 7 min read</span>
+        <h2 class="experience-sub-title">What ISO 27001 Actually Means for a DevOps Engineer</h2>
+        <p>Turning ISO 27001 controls into a simple map of control, tool and evidence for a Kubernetes and GitOps platform, plus what auditors actually want to see.</p>
+        <span class="blog-more">Read post &rarr;</span>
+      </a>
+      <a class="details-container blog-card" href="ai-agents-on-production-infra.html">
+        <span class="badge">Sep 8, 2026 · 6 min read</span>
+        <h2 class="experience-sub-title">New to DevOps, Working on Production Clusters: How I Use AI Agents Safely</h2>
+        <p>The AI agent can write the change. It doesn't get to ship it. Here are the rules I follow, and the bugs they caught.</p>
+        <span class="blog-more">Read post &rarr;</span>
+      </a>
+      <a class="details-container blog-card" href="argocd-hub-and-spoke.html">
+        <span class="badge">Aug 18, 2026 · 8 min read</span>
+        <h2 class="experience-sub-title">One ArgoCD, Many Clusters: Running GitOps from a Management Cluster</h2>
+        <p>A hub-and-spoke ArgoCD setup with cluster labels, ApplicationSets, layered values and AppProject guardrails, plus the trade-offs.</p>
+        <span class="blog-more">Read post &rarr;</span>
+      </a>
+      <a class="details-container blog-card" href="jwt-localstorage-vs-httponly-cookies.html">
+        <span class="badge">Jul 21, 2026 · 7 min read</span>
+        <h2 class="experience-sub-title">JWT in localStorage vs httpOnly Cookies, Explained for Someone New to Cookies</h2>
+        <p>Who holds the token, why JavaScript can't read an httpOnly cookie, and what changes in your frontend and API when you switch.</p>
+        <span class="blog-more">Read post &rarr;</span>
+      </a>
+    </div>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>
