@@ -947,14 +947,6 @@ body.dark-mode .btn-color-1:hover {
   padding-bottom: 4rem;
 }
 
-.blog-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  max-width: 800px;
-  margin: 2rem auto 0;
-}
-
 .blog-card {
   display: block;
   text-align: left;
@@ -1143,4 +1135,106 @@ section,
 #hamburger-nav {
   /* the nav is a snap point too, so the top of the page snaps to the very top (nav visible) */
   scroll-snap-align: start;
+}
+
+/* BLOG LIST PAGE: Medium-style rows */
+
+.story-list {
+  margin-top: 2.5rem;
+  line-height: 1.5;
+}
+
+.story {
+  display: flex;
+  align-items: center;
+  gap: 2.5rem;
+  padding: 1.75rem 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  color: inherit;
+}
+
+.story:first-child {
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.story:hover,
+body.dark-mode .story:hover {
+  text-decoration: none;
+  color: inherit;
+}
+
+body.dark-mode .story {
+  color: inherit;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.story-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.post .story-title {
+  margin: 0 0 0.4rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: rgb(36, 36, 36);
+}
+
+body.dark-mode .post .story-title {
+  color: rgb(235, 235, 235);
+}
+
+.story:hover .story-title,
+body.dark-mode .story:hover .story-title {
+  color: var(--accent);
+}
+
+.post .story-sub {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.post .story-meta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: rgb(117, 117, 117);
+}
+
+.story-thumb {
+  flex: 0 0 160px;
+  width: 160px;
+  height: 107px;
+  object-fit: cover;
+  border-radius: 4px;
+  transition: transform 300ms ease;
+}
+
+.story:hover .story-thumb {
+  transform: scale(1.03);
+}
+
+@media screen and (max-width: 600px) {
+  .story { gap: 1rem; padding: 1.25rem 0; }
+  .story-thumb { flex-basis: 80px; width: 80px; height: 54px; }
+  .post .story-title { font-size: 1.05rem; }
+  .post .story-sub { display: none; }
+}
+
+.post-cover {
+  display: block;
+  width: 100%;
+  height: auto; /* natural shape, so wide images aren't cropped */
+  border-radius: 0.75rem;
+  margin: 1.25rem 0 1.5rem;
+}
+
+/* for logo-style images that would lose text if cropped */
+.story-thumb.fit {
+  object-fit: contain;
+  background: white;
 }
