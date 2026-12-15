@@ -89,9 +89,8 @@ document.addEventListener('keydown', (e) => {
 //       alert("Keyboard shortcuts are disabled on this page.");
 //   }
 // });
-// Scrollable banners (skills, blog): auto-scroll, loop, swipeable; prev/next arrows if present.
+// Scrollable banners (skills, blog): auto-scroll, loop, swipeable.
 document.querySelectorAll('.marquee--scroll').forEach((strip) => {
-  const controls = document.querySelector(`.marquee-controls[data-for="${strip.id}"]`);
   const group = strip.querySelector('.marquee-group');
   const SPEED = 40; // px per second
   const playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -99,7 +98,6 @@ document.querySelectorAll('.marquee--scroll').forEach((strip) => {
   let pos = 0, last = performance.now();
 
   const loopWidth = () => group.offsetWidth; // includes trailing gap padding
-  const cardStep = () => group.children[1].offsetLeft - group.children[0].offsetLeft;
 
   function wrap() {
     const w = loopWidth();
@@ -123,15 +121,6 @@ document.querySelectorAll('.marquee--scroll').forEach((strip) => {
   strip.addEventListener('scroll', () => {
     if (Math.abs(strip.scrollLeft - pos) > 2) { holdUntil = performance.now() + 1500; wrap(); }
   });
-
-  controls?.querySelectorAll('[data-step]').forEach((btn) => btn.addEventListener('click', () => {
-    const dir = Number(btn.dataset.step);
-    // jump to the identical copy first so a smooth scroll never crosses the loop seam
-    if (dir < 0 && strip.scrollLeft < cardStep()) strip.scrollLeft += loopWidth();
-    if (dir > 0 && strip.scrollLeft + cardStep() >= loopWidth()) strip.scrollLeft -= loopWidth();
-    holdUntil = performance.now() + 2500;
-    strip.scrollBy({ left: dir * cardStep(), behavior: 'smooth' });
-  }));
 
   strip.addEventListener('mouseenter', () => { hovered = true; });
   strip.addEventListener('mouseleave', () => { hovered = false; pos = strip.scrollLeft; });

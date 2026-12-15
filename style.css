@@ -1074,32 +1074,6 @@ body.dark-mode .blog-see-more:hover {
   animation: none;
 }
 
-.marquee-controls {
-  display: flex;
-  justify-content: center;
-  gap: 0.75rem;
-  margin: 0.5rem 0 1.5rem;
-}
-
-.marquee-controls button {
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  border: 0.1rem solid rgb(163, 163, 163);
-  background: transparent;
-  color: inherit;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: all 200ms ease;
-}
-
-.marquee-controls button:hover,
-.marquee-controls button:focus-visible {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
-}
-
 .marquee--blog .blog-card {
   flex: 0 0 22rem;
   display: flex;
@@ -1238,6 +1212,12 @@ body.dark-mode .story:hover .story-title {
   height: auto; /* natural shape, so wide images aren't cropped */
   border-radius: 0.75rem;
   margin: 1.25rem 0 1.5rem;
+}
+
+/* small images (memes, doodles): show at natural size instead of stretching */
+.post-cover--small {
+  max-width: 400px;
+  margin-inline: auto;
 }
 
 /* for logo-style images that would lose text if cropped */

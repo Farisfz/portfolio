@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ask the Dumbest Question First: How I Learn New Things with AI | Faris Fauzi</title>
+  <meta name="description" content="How I learn new things with AI on a one-hour train commute: ask the dumbest question first, keep asking why until the puzzle connects, and don't let the AI do the thinking." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <img class="post-cover post-cover--small" src="../assets/blog/ask-the-dumbest-question-first.webp" alt="Doodle of a dumb-looking face, drooling slightly">
+    <h1>Ask the Dumbest Question First: How I Learn New Things with AI</h1>
+    <p class="meta"><time datetime="2026-12-15">December 15, 2026</time> · 7 min read</p>
+
+    <p>
+      Most of what I learned this year, I learned on a train.
+    </p>
+    <p>
+      Going from full-stack to DevOps meant suddenly needing to understand service meshes, certificate
+      chains, GitOps and a dozen other things I'd only heard of. I didn't take a course. I opened an AI chat
+      and asked questions. Lots of them. Some of them embarrassingly basic.
+    </p>
+    <p>
+      The method is simple: ask the dumbest question first, then keep asking until the pieces connect.
+      Here's how that works for me, why I think it works, and where it goes wrong.
+    </p>
+
+    <h2>1. Ask the dumbest question first</h2>
+    <p>
+      Start with the question you'd be too embarrassed to ask a senior engineer. Then ask the next one.
+    </p>
+    <p>
+      Say I'm reading an Istio <code>AuthorizationPolicy</code> and I don't get it. The chain usually looks
+      something like this:
+    </p>
+    <ul>
+      <li>"What is a service mesh, actually? Explain it like I've only used Express."</li>
+      <li>"Why does it need a sidecar? Why can't the app do it?"</li>
+      <li>"If the sidecar handles traffic, why do I still need a Kubernetes <code>NetworkPolicy</code>?"</li>
+      <li>"So what's the difference between allowing an IP and allowing an identity?"</li>
+      <li>"Where does that identity even come from?"</li>
+    </ul>
+    <p>
+      None of these are smart questions. But each answer makes the next question possible, and somewhere
+      around question five, things start to connect. The policy I couldn't read now makes sense, and so do
+      certificates, mTLS and why we need two policies for one connection.
+    </p>
+    <p>
+      That's the part I like most. You don't learn the puzzle piece by piece in order. You collect pieces
+      that don't fit yet, and one day three of them click together and suddenly a whole corner of the
+      picture is done.
+    </p>
+    <p>
+      The AI matters here mostly because the dumb questions cost nothing. A person might get tired of
+      question five. The AI doesn't, and it doesn't judge.
+    </p>
+
+    <h2>2. One hour on a train, every day</h2>
+    <p>
+      My commute to the office is about an hour by train. For a long time that hour went to TikTok, and I
+      couldn't tell you a single thing I got out of it.
+    </p>
+    <p>
+      The only better use of a train ride is sleeping. Sleep is good. I fully support sleep. 👍 But on the
+      days I'm awake, scrolling is just a waste of the hour.
+    </p>
+    <p>
+      So I started using it to learn. The maths is a bit ridiculous: one hour a day, five days a week, is
+      about 240 hours a year. That's six full work weeks of learning, done in time I was already spending
+      anyway. That's OP.
+    </p>
+    <p>
+      The train also turned out to be a good fit for asking questions. I don't have a laptop open,
+      so I can't fall into "just try it and see". I have to actually understand the idea. The hands-on part
+      can wait until I'm at my desk.
+    </p>
+
+    <h2>3. Why this actually works</h2>
+    <p>
+      I wanted to know if this was real learning or just felt like it, so I read up on how people learn.
+      A few well-studied ideas match what I was already doing by accident:
+    </p>
+    <ul>
+      <li>
+        <strong>Asking "why?" helps things stick.</strong> Researchers call it <em>elaborative
+        interrogation</em>: asking why a fact is true and connecting it to what you already know. A big
+        review of study techniques by Dunlosky and colleagues found it helps, especially when you
+        already know a bit about the topic. "Why can't the app do it?" is exactly that.
+      </li>
+      <li>
+        <strong>Explaining it back beats reading it again.</strong> Pulling an idea out of your own head,
+        called <em>retrieval practice</em>, makes it stick much better than rereading. Roediger and
+        Karpicke showed that people who tested themselves remembered far more a week later than people who
+        reread the same material.
+      </li>
+      <li>
+        <strong>A little every day beats a lot once.</strong> Spreading learning out over time,
+        <em>spaced practice</em>, is one of the most reliable findings there is. A daily one-hour commute
+        is built-in spacing.
+      </li>
+      <li>
+        <strong>A bit of struggle is good.</strong> Robert Bjork calls these <em>desirable
+        difficulties</em>: things that make learning feel slower but make it last. This is also where
+        AI can go wrong.
+      </li>
+    </ul>
+
+    <h2>4. The trap: letting the AI do the thinking</h2>
+    <p>
+      There's a study I keep thinking about. Researchers gave around a thousand high school students
+      GPT-4 to help with maths practice. With a plain ChatGPT-style assistant, students did 48% better
+      during practice. But when the AI was taken away for the exam, they did 17% <em>worse</em> than
+      students who never had it. Most of them had just asked it for the answers.
+    </p>
+    <p>
+      A second group got a version set up as a tutor, which gave hints instead of answers. They did even
+      better during practice, and on the exam they did about as well as students without AI. So they
+      didn't lose anything.
+    </p>
+    <p>
+      Learning with AI can feel like cheating, because it's so easy. Most of the time it isn't. But it
+      really is cheating, on yourself, when:
+    </p>
+    <ul>
+      <li>You ask for the answer instead of the explanation.</li>
+      <li>You copy-paste something you couldn't explain to someone else.</li>
+      <li>You trust a confident answer without checking it. AI will sometimes describe a config option
+        that doesn't exist, in perfect detail.</li>
+    </ul>
+    <p>
+      In all three cases the AI did the thinking. You only feel like you learned something.
+    </p>
+
+    <h2>5. How I keep it honest</h2>
+    <ul>
+      <li>
+        <strong>Ask why, not what.</strong> "What's the command?" gets you through today. "Why does this
+        work?" is what you'll still know next month.
+      </li>
+      <li>
+        <strong>Explain it back.</strong> Before my stop, I try to explain the idea in my own words and ask
+        the AI to point out what I got wrong. If I can't explain it, I haven't learned it yet.
+      </li>
+      <li>
+        <strong>Check it against the real thing.</strong> At my desk, I look at the actual cluster,
+        manifest or docs. If the AI's version and reality disagree, reality wins, and I usually learn
+        something from the gap.
+      </li>
+      <li>
+        <strong>Write a short note.</strong> What I learned, in two or three lines. Same habit I picked up
+        from reading a senior engineer's commits: if you can write it down simply, you understand it.
+      </li>
+    </ul>
+
+    <h2>Keep asking</h2>
+    <p>
+      AI made asking cheap, and that's the whole trick. Asking was never the hard part of learning.
+      Understanding is, and the AI can't do that part for you. It can only make it cheaper to keep asking
+      until you get there.
+    </p>
+    <p>
+      So ask the dumb questions. Ask them on the train, every day. Collect the pieces that don't fit yet.
+      Eventually the puzzle connects. And if you're tired, sleep instead. That's allowed too.
+    </p>
+
+    <h2>Further reading</h2>
+    <ul>
+      <li>Dunlosky et al. (2013), <a href="https://journals.sagepub.com/doi/10.1177/1529100612453266">Improving Students' Learning With Effective Learning Techniques</a></li>
+      <li>Roediger &amp; Karpicke (2006), <a href="https://journals.sagepub.com/doi/10.1111/j.1467-9280.2006.01693.x">Test-Enhanced Learning</a></li>
+      <li>Bastani et al. (2025), <a href="https://papers.ssrn.com/abstract=4895486">Generative AI Without Guardrails Can Harm Learning</a></li>
+      <li>Bjork Learning and Forgetting Lab, <a href="https://bjorklab.psych.ucla.edu/research/">Desirable Difficulties</a></li>
+    </ul>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>
