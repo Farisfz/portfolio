@@ -305,7 +305,7 @@
   <section id="blog">
     <p class="section__text__p1">Things I've Learned</p>
     <h1 class="title">Blog</h1>
-    <div class="marquee marquee--blog reveal">
+    <div class="marquee marquee--blog reveal" id="blog-marquee">
       <div class="marquee-group">
         <a class="details-container blog-card" href="blog/lessons-from-my-first-year-in-platform-work.html">
           <span class="badge">Dec 14, 2026 · 6 min read</span>
@@ -406,6 +406,10 @@
           <span class="blog-more">Read post &rarr;</span>
         </a>
       </div>
+    </div>
+    <div class="marquee-controls" data-for="blog-marquee">
+      <button type="button" data-step="-1" aria-label="Previous post">&#10094;</button>
+      <button type="button" data-step="1" aria-label="Next post">&#10095;</button>
     </div>
     <a class="blog-see-more" href="blog/index.html">See all posts <span>&rarr;</span></a>
   </section>

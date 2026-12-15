@@ -400,14 +400,9 @@ body.dark-mode .btn-color-2:hover {
   text-align: center;
 }
 
+/* only what differs in dark mode; repeating layout here overrode card widths */
 body.dark-mode .details-container {
-  padding: 1.5rem;
-  flex: 1;
   background-color: #222;
-  border-radius: 2rem;
-  border: rgb(221, 221, 221) 0.1rem solid;
-  border-color: rgb(163, 163, 163);
-  text-align: center;
 }
 
 .section-container {
@@ -436,9 +431,6 @@ body.dark-mode .details-container {
 
 body.dark-mode .experience-sub-title {
   color: rgb(202, 202, 202);
-  font-weight: 600;
-  font-size: 1.75rem;
-  /* margin-bottom: 2rem; */
 }
 
 .experience-details-container {
@@ -1052,13 +1044,61 @@ body.dark-mode .btn-color-1:hover {
 .post figure img { width: 100%; border-radius: 0.75rem; display: block; }
 .post figcaption { font-size: 0.85rem; text-align: center; margin-top: 0.5rem; color: rgb(120, 120, 120); }
 
+/* Dark mode: beat the generic "body.dark-mode a:hover" underline and
+   "body.dark-mode .details-container" centring, which outrank .blog-card */
+body.dark-mode .blog-card {
+  color: inherit;
+}
+
+body.dark-mode .blog-card:hover,
+body.dark-mode .blog-see-more:hover {
+  text-decoration: none;
+  color: inherit;
+}
+
 /* Blog banner: same marquee as Skills, wider cards, slower */
 .marquee:focus-within .marquee-group {
   animation-play-state: paused;
 }
 
+/* driven by script.js instead of CSS animation, so it can be controlled */
+.marquee--blog {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.marquee--blog::-webkit-scrollbar {
+  display: none;
+}
+
 .marquee--blog .marquee-group {
-  animation-duration: 80s;
+  animation: none;
+}
+
+.marquee-controls {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0 1.5rem;
+}
+
+.marquee-controls button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 0.1rem solid rgb(163, 163, 163);
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 200ms ease;
+}
+
+.marquee-controls button:hover,
+.marquee-controls button:focus-visible {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
 }
 
 .marquee--blog .blog-card {
@@ -1081,9 +1121,26 @@ body.dark-mode .btn-color-1:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .marquee--blog .marquee-group { justify-content: center; }
+  /* keep it a swipeable row (script starts paused); undo the generic grid fallback */
+  .marquee--blog { -webkit-mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent); mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent); }
+  .marquee--blog .marquee-group { flex-wrap: nowrap; flex-shrink: 0; padding-right: 1.5rem; }
+  .marquee--blog .marquee-group[aria-hidden] { display: flex; }
 }
 
 @media screen and (max-width: 600px) {
   .marquee--blog .blog-card { flex-basis: 17rem; }
+}
+
+/* Gentle "magnetic" snap to section tops. proximity, not mandatory:
+   only snaps when you stop near a section start, so tall sections stay readable. */
+/* homepage only: blog pages share this stylesheet but have no #profile */
+html:has(#profile) {
+  scroll-snap-type: y proximity;
+}
+
+section,
+#desktop-nav,
+#hamburger-nav {
+  /* the nav is a snap point too, so the top of the page snaps to the very top (nav visible) */
+  scroll-snap-align: start;
 }

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OneDrive as the Front Door to Our Data Lake: A Tracked Sync with rclone | Faris Fauzi</title>
+  <meta name="description" content="How we let a data team upload files into our data lake without giving them bucket access: OneDrive permissions, rclone on Kubernetes, and a manifest-based sync that only copies what changed." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <h1>OneDrive as the Front Door to Our Data Lake: A Tracked Sync with rclone</h1>
+    <p class="meta"><time datetime="2026-08-31">August 31, 2026</time> · 8 min read</p>
+
+    <h2>The problem: people need to upload, but not into the bucket</h2>
+    <p>
+      Our data team regularly receives files that need to go into the data platform: exports, reference
+      lists, spreadsheets from partners. The data platform reads its raw data from an S3-compatible object
+      storage bucket, the "landing" zone of our lakehouse.
+    </p>
+    <p>
+      The obvious fix is to give the data team write access to the bucket. We couldn't. Our object storage
+      doesn't support fine-grained, per-user access control. Access is basically all or nothing through
+      access keys. Handing out keys to the production data platform's storage, so people can drag files into
+      it, was not something I wanted to do.
+    </p>
+    <p>What we needed was a place where:</p>
+    <ul>
+      <li>non-engineers can upload files easily,</li>
+      <li>access is managed per person or per group, and can be taken away,</li>
+      <li>and the files end up in the data lake automatically.</li>
+    </ul>
+    <p>
+      We already had one: <strong>the company's OneDrive</strong>. Everyone has an account, permissions on
+      shared folders are easy to manage, and IT already handles joiners and leavers. So OneDrive became the
+      front door, and I built the pipe from OneDrive into the bucket.
+    </p>
+<pre><code> data team                  Kubernetes (data cluster)              data lake
+┌──────────┐  upload   ┌────────────┐   rclone sync   ┌──────────────────────────┐
+│ OneDrive │ ───────▶  │  shared    │ ─────────────▶  │ bucket/landing/&lt;folder&gt;/ │
+│ (browser)│           │  folders   │   every 60s     │  → lakehouse pipelines   │
+└──────────┘           └────────────┘                 └──────────────────────────┘
+   permissions managed       ▲
+   in OneDrive               └── only the sync job has bucket credentials</code></pre>
+    <p>
+      Only one thing has credentials to the bucket: a small sync job running in our cluster. People never
+      touch the bucket at all.
+    </p>
+
+    <h2>Why rclone</h2>
+    <p>
+      <a class="inline-link" href="https://rclone.org" target="_blank">rclone</a> is "rsync for cloud
+      storage". It speaks to OneDrive and to any S3-compatible storage, handles OneDrive's OAuth tokens,
+      retries, and runs from a tiny container. No custom code to talk to either API.
+    </p>
+    <p>
+      Both sides are configured as rclone <em>remotes</em>. OneDrive comes from an <code>rclone.conf</code>
+      stored as a Kubernetes Secret. The bucket is configured entirely through environment variables, so its
+      keys come straight from a Secret:
+    </p>
+<pre><code>env:
+  - name: RCLONE_CONFIG_OBS_TYPE
+    value: s3
+  - name: RCLONE_CONFIG_OBS_ACCESS_KEY_ID
+    valueFrom: { secretKeyRef: { name: obs-destination, key: access_key_id } }
+  - name: RCLONE_CONFIG_OBS_SECRET_ACCESS_KEY
+    valueFrom: { secretKeyRef: { name: obs-destination, key: secret_access_key } }
+  - name: ONEDRIVE_SYNC_FOLDERS
+    value: "folder-a folder-b folder-c"   # one landing folder per data source</code></pre>
+    <p>
+      The sync itself is a shell script in a ConfigMap, packaged as a small Helm chart and deployed by
+      ArgoCD, like everything else.
+    </p>
+
+    <h2>Version 1: a CronJob</h2>
+    <p>
+      The first version was the obvious one: a Kubernetes CronJob that ran <code>rclone copy</code> on a
+      schedule. It worked, but it was a poor fit for "upload a file and see it in the lake soon":
+    </p>
+    <ul>
+      <li>Every run starts a new pod, which is slow and wasteful for something that runs every few minutes.</li>
+      <li>If one run is slow, for example because someone uploaded a big file, runs can overlap.</li>
+      <li>
+        OneDrive's OAuth token gets refreshed by rclone during a run. With short-lived pods, that state is
+        thrown away every time.
+      </li>
+    </ul>
+
+    <h2>Version 2: a long-running Deployment</h2>
+    <p>
+      So I turned it into a <strong>Deployment with one replica</strong> that loops forever: sync every
+      folder, sleep 60 seconds, repeat. A few details made it behave well on Kubernetes.
+    </p>
+    <p><strong>A writable config for token refresh.</strong> Secrets are mounted read-only, but rclone needs to
+      write the refreshed OneDrive token back to its config. So the script copies the config to
+      <code>/tmp</code> first:</p>
+<pre><code>cp "${RCLONE_CONFIG}" /tmp/rclone.conf
+export RCLONE_CONFIG=/tmp/rclone.conf</code></pre>
+    <p><strong>Health checks.</strong> The liveness and readiness probes check that a file exists, and a small
+      background loop keeps touching it. If the script dies, the file goes stale and Kubernetes restarts the pod:</p>
+<pre><code>livenessProbe:
+  exec: { command: ["sh", "-c", "test -f /tmp/healthy"] }</code></pre>
+    <p><strong>Graceful shutdown.</strong> On a rollout, Kubernetes sends <code>SIGTERM</code>. The script
+      finishes the folder it's working on instead of dying halfway through a copy:</p>
+<pre><code>trap 'log "SIGTERM received, finishing current sync..."; SHUTDOWN=true' TERM
+
+while [ "${SHUTDOWN}" = "false" ]; do
+    for FOLDER in ${ONEDRIVE_SYNC_FOLDERS}; do
+        [ "${SHUTDOWN}" = "true" ] &amp;&amp; break
+        sync_folder "${FOLDER}"
+    done
+    sleep 60 &amp; wait $!
+done</code></pre>
+    <p><strong>Fail fast on missing config.</strong> Every required variable is checked at startup, including
+      placeholder values like <code>__REPLACE_ME</code> that someone forgot to fill in. A clear error at startup beats a
+      sync that quietly does nothing.</p>
+
+    <h2>The real question: copy, move, or something else?</h2>
+    <p>
+      rclone gives you three main operations, and I went through all of them.
+    </p>
+    <p>
+      <strong><code>sync</code></strong> makes the destination an exact mirror of the source, including
+      deleting files. For a data lake's landing zone, deletes flowing in automatically from a shared folder
+      are a risk, so that was out.
+    </p>
+    <p>
+      <strong><code>copy</code></strong> copies anything that's missing or different at the destination. That
+      decision is based on the <em>destination's</em> current state. A landing zone isn't a static mirror:
+      downstream pipelines read from it and process files. Whenever the destination changes, rclone wants to
+      copy those files again, and every run has to compare every file on both sides.
+    </p>
+    <p>
+      <strong><code>move</code></strong> copies and then deletes the file from OneDrive. Each file goes across
+      exactly once, which solves the problem above. But it creates a new one: the data team's files
+      <em>disappear</em> from their folder. For the people using it, OneDrive stops being a place where they
+      can see what they've uploaded.
+    </p>
+    <p>
+      What I actually wanted was: <strong>copy each new or changed file once, and leave OneDrive alone.</strong>
+      That means the sync needs its own memory of what it has already shipped, independent of what the
+      destination currently looks like.
+    </p>
+
+    <h2>Version 3: a tracked copy with a manifest</h2>
+    <p>
+      So the final version keeps a <strong>manifest</strong>: one JSON line per file it has synced, with the
+      file's size, content hash and sync time. It's stored in a separate tracker folder in OneDrive itself,
+      so it survives pod restarts and needs no database:
+    </p>
+<pre><code>{"path":"2026/08/report.csv","size":48213,"hash":"aGVsbG8...","synced_at":"2026-08-01T03:12:09Z"}</code></pre>
+    <p>Each loop, for each folder:</p>
+    <ol>
+      <li><strong>Fetch the old manifest</strong> from the tracker folder. If there isn't one, treat it as the first run.</li>
+      <li>
+        <strong>List the source with hashes.</strong> OneDrive computes a <code>quickxor</code> hash for every
+        file on its side, so rclone can list hashes without downloading anything:
+<pre><code>rclone lsf "onedrive:/Sync/${FOLDER}" --recursive \
+  --format "shp" --hash quickxor --separator "|"</code></pre>
+      </li>
+      <li>
+        <strong>Diff the listing against the manifest.</strong> A short <code>awk</code> script compares
+        them. If the path is in the manifest with the same hash, the file is unchanged. Otherwise it's new or
+        changed, so it goes on a <code>to-copy</code> list. It also logs a summary every loop:
+        <code>TOTAL=120 CHANGED=2 UNCHANGED=118 PRUNED=0</code>.
+      </li>
+      <li>
+        <strong>Copy only that list:</strong>
+<pre><code>rclone copy "${SOURCE}" "${DEST}" --files-from-raw "${TO_COPY}"</code></pre>
+      </li>
+      <li>
+        <strong>Only then, write the new manifest.</strong> If the copy fails, the manifest isn't updated, so
+        the same files are retried automatically on the next loop. Nothing is marked "done" until it really
+        is.
+      </li>
+    </ol>
+    <p>
+      The result: a quiet loop costs one listing call per folder, and only real changes cross the network.
+      An edited file is copied again because its hash changes. The data team's OneDrive stays exactly as they
+      left it.
+    </p>
+    <p>
+      A <code>RCLONE_DRY_RUN=true</code> switch runs everything, including the diff and the logs, without
+      copying or updating the manifest. It was very useful when pointing the job at the production lakehouse
+      for the first time.
+    </p>
+
+    <h2>What I'd point out to anyone copying this</h2>
+    <ul>
+      <li>
+        <strong>The access model is the real feature.</strong> The point isn't rclone. It's that people get
+        access through a system with proper permissions, and only one service account touches the bucket.
+      </li>
+      <li>
+        <strong>Store sync state somewhere that survives the pod.</strong> Keeping the manifest in OneDrive
+        meant no database and no volume to manage.
+      </li>
+      <li>
+        <strong>Commit state only after the work succeeds.</strong> Updating the manifest last is what makes
+        retries safe.
+      </li>
+      <li>
+        <strong>Use the source's own hash.</strong> <code>quickxor</code> comes free with the OneDrive listing,
+        so change detection costs nothing extra.
+      </li>
+      <li>
+        <strong>Limits:</strong> it's one replica by design, since two would race on the manifest. Files
+        deleted in OneDrive aren't deleted from the lake, only counted as "pruned" in the logs. That's on
+        purpose, but worth knowing.
+      </li>
+    </ul>
+
+    <h2>The short version</h2>
+    <p>
+      When people need to put data somewhere they shouldn't have direct access to, give them a front door
+      they already know, with real permissions, and automate the last step. For us that was OneDrive, plus
+      rclone in a long-running pod, plus a manifest so each file is copied exactly once. It's about 200 lines
+      of shell, and it's been quietly moving files into the lake ever since.
+    </p>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>

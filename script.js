@@ -89,3 +89,52 @@ document.addEventListener('keydown', (e) => {
 //       alert("Keyboard shortcuts are disabled on this page.");
 //   }
 // });
+// Controllable blog banner: auto-scrolls, loops, prev/next arrows, swipeable.
+document.querySelectorAll('.marquee-controls').forEach((controls) => {
+  const strip = document.getElementById(controls.dataset.for);
+  const group = strip.querySelector('.marquee-group');
+  const SPEED = 40; // px per second
+  const playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let hovered = false, focused = false, holdUntil = 0;
+  let pos = 0, last = performance.now();
+
+  const loopWidth = () => group.offsetWidth; // includes trailing gap padding
+  const cardStep = () => group.children[1].offsetLeft - group.children[0].offsetLeft;
+
+  function wrap() {
+    const w = loopWidth();
+    if (strip.scrollLeft >= w) strip.scrollLeft -= w;
+    pos = strip.scrollLeft;
+  }
+
+  function tick(now) {
+    const dt = (now - last) / 1000;
+    last = now;
+    if (playing && !hovered && !focused && now > holdUntil) {
+      pos += SPEED * dt;
+      if (pos >= loopWidth()) pos -= loopWidth();
+      strip.scrollLeft = pos;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // Manual swipe/trackpad scroll: follow the user and keep the loop seamless
+  strip.addEventListener('scroll', () => {
+    if (Math.abs(strip.scrollLeft - pos) > 2) { holdUntil = performance.now() + 1500; wrap(); }
+  });
+
+  controls.querySelectorAll('[data-step]').forEach((btn) => btn.addEventListener('click', () => {
+    const dir = Number(btn.dataset.step);
+    // jump to the identical copy first so a smooth scroll never crosses the loop seam
+    if (dir < 0 && strip.scrollLeft < cardStep()) strip.scrollLeft += loopWidth();
+    if (dir > 0 && strip.scrollLeft + cardStep() >= loopWidth()) strip.scrollLeft -= loopWidth();
+    holdUntil = performance.now() + 2500;
+    strip.scrollBy({ left: dir * cardStep(), behavior: 'smooth' });
+  }));
+
+  strip.addEventListener('mouseenter', () => { hovered = true; });
+  strip.addEventListener('mouseleave', () => { hovered = false; pos = strip.scrollLeft; });
+  strip.addEventListener('focusin', () => { focused = true; });
+  strip.addEventListener('focusout', () => { focused = false; pos = strip.scrollLeft; });
+});
