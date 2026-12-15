@@ -54,7 +54,7 @@
     <a class="back" href="index.html">&larr; All posts</a>
     <img class="post-cover" src="../assets/blog/mof.jpeg" alt="">
     <h1>What Almost a Year of Platform Work at a Start-up Taught Me</h1>
-    <p class="meta"><time datetime="2026-12-14">December 14, 2026</time> · 6 min read</p>
+    <p class="meta"><time datetime="2026-12-14">December 14, 2026</time> · 8 min read</p>
 
     <p>
       In February 2026 I moved from full-stack development into DevOps. I went from building features in
@@ -146,7 +146,26 @@
       admission policy, so a mistake gets rejected at deploy time instead of being found in an audit.
     </p>
 
-    <h2>6. Make the manual things traceable</h2>
+    <h2>6. Keep it simple, but keep it compliant</h2>
+    <p>
+      Once I started reading compliance requirements, it was tempting to answer every one with more
+      tooling. Another operator, another layer of Helm templating, a custom controller for something a
+      policy could already do. It feels responsible while you're building it.
+    </p>
+    <p>
+      It isn't free, though. Every extra piece is something someone has to upgrade, patch, debug at 2am
+      and explain to an auditor. In a small team, an over-built setup turns into technical debt faster
+      than an under-built one, because nobody has time to look after it.
+    </p>
+    <p>
+      So now I treat compliance as the minimum, not as the design. Before adding something, I ask
+      which requirement it actually satisfies. If I can name the control, I build the simplest thing that
+      meets it, like the admission policy above. If I can't, it probably doesn't need to exist yet.
+      Simple and compliant aren't opposites. A simple setup is usually easier to prove compliant, because
+      you can explain all of it.
+    </p>
+
+    <h2>7. Make the manual things traceable</h2>
     <p>
       A few things I inherited were done by hand. Database schema changes were run directly in MySQL. Apps
       were installed with <code>helm install</code> from someone's laptop. Docs were spread across a dozen repos.
@@ -163,7 +182,32 @@
       None of these needed a new platform. They needed the boring, standard tool applied consistently.
     </p>
 
-    <h2>7. Know your own stack before you need it</h2>
+    <h2>8. Git as the source of truth pays off twice now</h2>
+    <p>
+      The usual argument for GitOps is that Git shows what's running, who changed it and why, and you can
+      roll back. That's all still true. But this year I noticed a second benefit: when the platform lives
+      in Git, AI tools can actually help you maintain it.
+    </p>
+    <p>
+      If a cluster's state lives in a repo as plain manifests, an AI assistant can read the whole thing.
+      It can explain why a service is wired the way it is, find the one project that's set up differently
+      from the other nine, or draft the <code>NetworkPolicy</code> and <code>AuthorizationPolicy</code> pair
+      for a new connection. And because the change is just a diff, it goes through the same merge request
+      and review as anything I'd write myself.
+    </p>
+    <p>
+      None of that works for a component someone installed by hand. The AI can't see it, can't reason about
+      it, and can't safely change it. So getting things into Git isn't only about history anymore. It's
+      what makes the platform easy for a small team to maintain with help.
+    </p>
+    <p>
+      One caveat: this only works if Git really is the truth. If the live cluster has drifted from the
+      repo, the AI will confidently explain a setup that doesn't exist. So I still diff against the live
+      state, and I still review every change. The AI makes maintenance faster. It doesn't replace
+      knowing what's actually running.
+    </p>
+
+    <h2>9. Know your own stack before you need it</h2>
     <p>
       At one point I had to stop and ask myself: "Do we actually have central logging?" We run Grafana with
       Loki, Mimir and Tempo, and I had helped set some of it up. But I couldn't immediately say what was
@@ -180,7 +224,9 @@
       <li>Your users are engineers. Unblocking them is the job.</li>
       <li>Look for the one setup that's different. That's where the next incident is.</li>
       <li>Every new connection means two policies, in every environment.</li>
+      <li>Build the simplest thing that meets the requirement. Extra pieces become debt.</li>
       <li>If it was done by hand, get it into Git.</li>
+      <li>Keep Git the real source of truth, and AI becomes a useful maintainer, not a guesser.</li>
     </ol>
     <p>
       Coming from full-stack, I thought DevOps would mostly mean learning new tools. It turned out to be
