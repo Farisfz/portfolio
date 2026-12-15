@@ -15,7 +15,7 @@ setDark(localStorage.getItem('dark') === '1');
 toggleButton.addEventListener('change', () => setDark(toggleButton.checked));
 
 // Typing effect for the hero role
-const roles = ['DevOps Engineer', 'Software Engineer', 'Kubernetes Wrangler', 'Full-Stack Developer'];
+const roles = ['DevOps Engineer', 'Software Engineer', 'Full-Stack Developer'];
 const typed = document.getElementById('typed');
 let roleIndex = 0, charIndex = roles[0].length, deleting = true;
 
@@ -89,9 +89,9 @@ document.addEventListener('keydown', (e) => {
 //       alert("Keyboard shortcuts are disabled on this page.");
 //   }
 // });
-// Controllable blog banner: auto-scrolls, loops, prev/next arrows, swipeable.
-document.querySelectorAll('.marquee-controls').forEach((controls) => {
-  const strip = document.getElementById(controls.dataset.for);
+// Scrollable banners (skills, blog): auto-scroll, loop, swipeable; prev/next arrows if present.
+document.querySelectorAll('.marquee--scroll').forEach((strip) => {
+  const controls = document.querySelector(`.marquee-controls[data-for="${strip.id}"]`);
   const group = strip.querySelector('.marquee-group');
   const SPEED = 40; // px per second
   const playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -124,7 +124,7 @@ document.querySelectorAll('.marquee-controls').forEach((controls) => {
     if (Math.abs(strip.scrollLeft - pos) > 2) { holdUntil = performance.now() + 1500; wrap(); }
   });
 
-  controls.querySelectorAll('[data-step]').forEach((btn) => btn.addEventListener('click', () => {
+  controls?.querySelectorAll('[data-step]').forEach((btn) => btn.addEventListener('click', () => {
     const dir = Number(btn.dataset.step);
     // jump to the identical copy first so a smooth scroll never crosses the loop seam
     if (dir < 0 && strip.scrollLeft < cardStep()) strip.scrollLeft += loopWidth();
