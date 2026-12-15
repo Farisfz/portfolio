@@ -21,8 +21,8 @@
     <div>
       <ul class="nav-links">
         <li><a href="#about">About</a></li>
-        <li><a href="#experience">Experience</a></li>
         <li><a href="#skills">Skills</a></li>
+        <li><a href="#experience">Experience</a></li>
         <li><a href="#projects">Projects</a></li>
         <li><a href="#blog">Blog</a></li>
         <li><a href="#contact">Contact</a></li>
@@ -46,8 +46,8 @@
       </div>
       <div class="menu-links">
         <li><a href="#about" onclick="toggleMenu()">About</a></li>
-        <li><a href="#experience" onclick="toggleMenu()">Experience</a></li>
         <li><a href="#skills" onclick="toggleMenu()">Skills</a></li>
+        <li><a href="#experience" onclick="toggleMenu()">Experience</a></li>
         <li><a href="#projects" onclick="toggleMenu()">Projects</a></li>
         <li><a href="#blog" onclick="toggleMenu()">Blog</a></li>
         <li><a href="#contact" onclick="toggleMenu()">Contact</a></li>
@@ -112,8 +112,46 @@
         </div>
       </div>
     </div>
+    <img src="./assets/arrow.png" alt="Arrow icon" class="icon arrow" onclick="location.href='#skills'" />
+  </section>
+  <section id="skills">
+    <p class="section__text__p1">What I Work With</p>
+    <h1 class="title">Skills</h1>
+    <div class="marquee reveal">
+      <ul class="marquee-group">
+        <li title="Kubernetes"><img src="./assets/stack/kubernetes.svg" alt="Kubernetes" loading="lazy"></li>
+        <li title="Argo CD"><img src="./assets/stack/argocd.svg" alt="Argo CD" loading="lazy"></li>
+        <li title="Docker"><img src="./assets/stack/docker.svg" alt="Docker" loading="lazy"></li>
+        <li title="Git"><img src="./assets/stack/git.svg" alt="Git" loading="lazy"></li>
+        <li title="OpenTelemetry"><img src="./assets/stack/opentelemetry.svg" alt="OpenTelemetry" loading="lazy"></li>
+        <li title="Grafana"><img src="./assets/stack/grafana.svg" alt="Grafana" loading="lazy"></li>
+        <li title="Node.js"><img src="./assets/stack/nodejs.svg" alt="Node.js" loading="lazy"></li>
+        <li title="MongoDB"><img src="./assets/stack/mongodb.svg" alt="MongoDB" loading="lazy"></li>
+        <li title="Express"><img src="./assets/stack/express.svg" alt="Express" loading="lazy"></li>
+        <li title="Angular"><img src="./assets/stack/angular.svg" alt="Angular" loading="lazy"></li>
+        <li title="Python"><img src="./assets/stack/python.svg" alt="Python" loading="lazy"></li>
+        <li title="MySQL"><img src="./assets/stack/mysql.svg" alt="MySQL" loading="lazy"></li>
+        <li title="R"><img src="./assets/stack/r.svg" alt="R" loading="lazy"></li>
+      </ul>
+      <ul class="marquee-group" aria-hidden="true">
+        <li title="Kubernetes"><img src="./assets/stack/kubernetes.svg" alt="" loading="lazy"></li>
+        <li title="Argo CD"><img src="./assets/stack/argocd.svg" alt="" loading="lazy"></li>
+        <li title="Docker"><img src="./assets/stack/docker.svg" alt="" loading="lazy"></li>
+        <li title="Git"><img src="./assets/stack/git.svg" alt="" loading="lazy"></li>
+        <li title="OpenTelemetry"><img src="./assets/stack/opentelemetry.svg" alt="" loading="lazy"></li>
+        <li title="Grafana"><img src="./assets/stack/grafana.svg" alt="" loading="lazy"></li>
+        <li title="Node.js"><img src="./assets/stack/nodejs.svg" alt="" loading="lazy"></li>
+        <li title="MongoDB"><img src="./assets/stack/mongodb.svg" alt="" loading="lazy"></li>
+        <li title="Express"><img src="./assets/stack/express.svg" alt="" loading="lazy"></li>
+        <li title="Angular"><img src="./assets/stack/angular.svg" alt="" loading="lazy"></li>
+        <li title="Python"><img src="./assets/stack/python.svg" alt="" loading="lazy"></li>
+        <li title="MySQL"><img src="./assets/stack/mysql.svg" alt="" loading="lazy"></li>
+        <li title="R"><img src="./assets/stack/r.svg" alt="" loading="lazy"></li>
+      </ul>
+    </div>
     <img src="./assets/arrow.png" alt="Arrow icon" class="icon arrow" onclick="location.href='#experience'" />
   </section>
+  
   <section id="experience">
     <p class="section__text__p1">Explore My</p>
     <h1 class="title">Experience</h1>
@@ -214,19 +252,9 @@
         </div>
       </div>
     </div>
-  </section>
-
-  <section id="skills">
-    <p class="section__text__p1">What I Work With</p>
-    <h1 class="title">Skills</h1>
-    <ul class="skills reveal">
-      <li>Kubernetes</li><li>ArgoCD</li><li>GitOps</li><li>CI/CD</li><li>Docker</li>
-      <li>OpenTelemetry</li><li>Grafana</li><li>Loki</li><li>Tempo</li><li>Mimir</li>
-      <li>Node.js</li><li>MEAN Stack</li><li>Python</li><li>MySQL</li><li>R</li><li>Power BI</li><li>Tableau</li>
-    </ul>
     <img src="./assets/arrow.png" alt="Arrow icon" class="icon arrow" onclick="location.href='#projects'" />
   </section>
-  
+
   <section id="projects">
     <p class="section__text__p1">Browse My Recent</p>
     <h1 class="title">Projects</h1>
@@ -277,13 +305,107 @@
   <section id="blog">
     <p class="section__text__p1">Things I've Learned</p>
     <h1 class="title">Blog</h1>
-    <div class="blog-list">
-      <a class="details-container blog-card reveal" href="blog/lessons-from-my-first-year-in-platform-work.html">
-        <span class="badge">Dec 14, 2026 · 6 min read</span>
-        <h2 class="experience-sub-title">What Almost a Year of Platform Work at a Start-up Taught Me</h2>
-        <p>Moving from full-stack to DevOps: helping people get unblocked, finding the setup that's different, and getting manual work into Git.</p>
-        <span class="blog-more">Read post &rarr;</span>
-      </a>
+    <div class="marquee marquee--blog reveal">
+      <div class="marquee-group">
+        <a class="details-container blog-card" href="blog/lessons-from-my-first-year-in-platform-work.html">
+          <span class="badge">Dec 14, 2026 · 6 min read</span>
+          <h2 class="experience-sub-title">What Almost a Year of Platform Work at a Start-up Taught Me</h2>
+          <p>Moving from full-stack to DevOps: helping people get unblocked, finding the setup that's different, and getting manual work into Git.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/learning-from-a-cracked-engineer.html">
+          <span class="badge">Dec 1, 2026 · 5 min read</span>
+          <h2 class="experience-sub-title">How to Learn from a Cracked Engineer (Without Slowing Them Down)</h2>
+          <p>Reading their changes closely, doing homework before asking, and copying habits instead of answers.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/central-observability-opentelemetry.html">
+          <span class="badge">Nov 17, 2026 · 8 min read</span>
+          <h2 class="experience-sub-title">One Grafana for Every Cluster: Central Logs, Metrics and Traces with OpenTelemetry</h2>
+          <p>An OpenTelemetry Collector on every cluster that labels, filters and sends everything to one Loki, Mimir, Tempo and Grafana hub.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/reusable-gitlab-ci-components.html">
+          <span class="badge">Oct 27, 2026 · 7 min read</span>
+          <h2 class="experience-sub-title">One Pipeline, Many Repos: Building Reusable GitLab CI Components</h2>
+          <p>Replacing copy-pasted pipelines with versioned GitLab CI components: typed inputs, pinned versions, security on by default, and the version drift we still deal with.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/iso-27001-for-devops-engineers.html">
+          <span class="badge">Oct 6, 2026 · 7 min read</span>
+          <h2 class="experience-sub-title">What ISO 27001 Actually Means for a DevOps Engineer</h2>
+          <p>Turning ISO 27001 controls into a simple map of control, tool and evidence for a Kubernetes and GitOps platform, plus what auditors actually want to see.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/ai-agents-on-production-infra.html">
+          <span class="badge">Sep 8, 2026 · 6 min read</span>
+          <h2 class="experience-sub-title">New to DevOps, Working on Production Clusters: How I Use AI Agents Safely</h2>
+          <p>The AI agent can write the change. It doesn't get to ship it. Here are the rules I follow, and the bugs they caught.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/argocd-hub-and-spoke.html">
+          <span class="badge">Aug 18, 2026 · 8 min read</span>
+          <h2 class="experience-sub-title">One ArgoCD, Many Clusters: Running GitOps from a Management Cluster</h2>
+          <p>A hub-and-spoke ArgoCD setup with cluster labels, ApplicationSets, layered values and AppProject guardrails, plus the trade-offs.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/jwt-localstorage-vs-httponly-cookies.html">
+          <span class="badge">Jul 21, 2026 · 7 min read</span>
+          <h2 class="experience-sub-title">JWT in localStorage vs httpOnly Cookies, Explained for Someone New to Cookies</h2>
+          <p>Who holds the token, why JavaScript can't read an httpOnly cookie, and what changes in your frontend and API when you switch.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+      </div>
+      <div class="marquee-group" aria-hidden="true">
+        <a class="details-container blog-card" href="blog/lessons-from-my-first-year-in-platform-work.html" tabindex="-1">
+          <span class="badge">Dec 14, 2026 · 6 min read</span>
+          <h2 class="experience-sub-title">What Almost a Year of Platform Work at a Start-up Taught Me</h2>
+          <p>Moving from full-stack to DevOps: helping people get unblocked, finding the setup that's different, and getting manual work into Git.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/learning-from-a-cracked-engineer.html" tabindex="-1">
+          <span class="badge">Dec 1, 2026 · 5 min read</span>
+          <h2 class="experience-sub-title">How to Learn from a Cracked Engineer (Without Slowing Them Down)</h2>
+          <p>Reading their changes closely, doing homework before asking, and copying habits instead of answers.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/central-observability-opentelemetry.html" tabindex="-1">
+          <span class="badge">Nov 17, 2026 · 8 min read</span>
+          <h2 class="experience-sub-title">One Grafana for Every Cluster: Central Logs, Metrics and Traces with OpenTelemetry</h2>
+          <p>An OpenTelemetry Collector on every cluster that labels, filters and sends everything to one Loki, Mimir, Tempo and Grafana hub.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/reusable-gitlab-ci-components.html" tabindex="-1">
+          <span class="badge">Oct 27, 2026 · 7 min read</span>
+          <h2 class="experience-sub-title">One Pipeline, Many Repos: Building Reusable GitLab CI Components</h2>
+          <p>Replacing copy-pasted pipelines with versioned GitLab CI components: typed inputs, pinned versions, security on by default, and the version drift we still deal with.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/iso-27001-for-devops-engineers.html" tabindex="-1">
+          <span class="badge">Oct 6, 2026 · 7 min read</span>
+          <h2 class="experience-sub-title">What ISO 27001 Actually Means for a DevOps Engineer</h2>
+          <p>Turning ISO 27001 controls into a simple map of control, tool and evidence for a Kubernetes and GitOps platform, plus what auditors actually want to see.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/ai-agents-on-production-infra.html" tabindex="-1">
+          <span class="badge">Sep 8, 2026 · 6 min read</span>
+          <h2 class="experience-sub-title">New to DevOps, Working on Production Clusters: How I Use AI Agents Safely</h2>
+          <p>The AI agent can write the change. It doesn't get to ship it. Here are the rules I follow, and the bugs they caught.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/argocd-hub-and-spoke.html" tabindex="-1">
+          <span class="badge">Aug 18, 2026 · 8 min read</span>
+          <h2 class="experience-sub-title">One ArgoCD, Many Clusters: Running GitOps from a Management Cluster</h2>
+          <p>A hub-and-spoke ArgoCD setup with cluster labels, ApplicationSets, layered values and AppProject guardrails, plus the trade-offs.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+        <a class="details-container blog-card" href="blog/jwt-localstorage-vs-httponly-cookies.html" tabindex="-1">
+          <span class="badge">Jul 21, 2026 · 7 min read</span>
+          <h2 class="experience-sub-title">JWT in localStorage vs httpOnly Cookies, Explained for Someone New to Cookies</h2>
+          <p>Who holds the token, why JavaScript can't read an httpOnly cookie, and what changes in your frontend and API when you switch.</p>
+          <span class="blog-more">Read post &rarr;</span>
+        </a>
+      </div>
     </div>
     <a class="blog-see-more" href="blog/index.html">See all posts <span>&rarr;</span></a>
   </section>
@@ -350,8 +472,8 @@
       <div class="nav-links-container">
         <ul class="nav-links">
           <li><a href="#about">About</a></li>
+          <li><a href="#skills">Skills</a></li>
           <li><a href="#experience">Experience</a></li>
-        <li><a href="#skills">Skills</a></li>
           <li><a href="#projects">Projects</a></li>
           <li><a href="#blog">Blog</a></li>
           <li><a href="#contact">Contact</a></li>
