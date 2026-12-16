@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beyond REST: Other Ways Microservices Can Talk to Each Other | Faris Fauzi</title>
+  <meta name="description" content="REST works, but it isn't the only option. A practical tour of gRPC, GraphQL, message queues, pub/sub and event streaming: how each works, what it costs, and when to reach for it." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <img class="post-cover post-cover--small" src="../assets/blog/beyond-rest-how-microservices-talk.jpg" alt="Illustration of many microservices connected by lines: API gateways, user, payment and REST services, and a message queue">
+    <h1>Beyond REST: Other Ways Microservices Can Talk to Each Other</h1>
+    <p class="meta"><time datetime="2026-12-16">December 16, 2026</time> · 12 min read</p>
+
+    <p>
+      Almost every service we run talks to the others the same way: an HTTP call with a JSON body. Service A
+      needs something, it calls Service B's REST endpoint, waits, and carries on.
+    </p>
+    <p>
+      That works, and for a long time I didn't think about it. Then I started noticing things. A request
+      that fans out into four other calls before it can answer. One slow service making three others look
+      slow. A user waiting on a PDF to be generated when they only wanted to know their order went through.
+    </p>
+    <p>
+      None of these are REST's fault exactly. They're what happens when one way of talking is used for
+      everything. So I went and looked at the other options. This post is what I found: how each one
+      works, what it costs you, and when it's actually the right choice.
+    </p>
+
+    <h2>1. The one question that matters first: sync or async?</h2>
+    <p>
+      Before any protocol names, there's one split that explains most of this topic.
+    </p>
+    <ul>
+      <li>
+        <strong>Synchronous</strong>: the caller sends a request and <em>waits</em> for the answer before it
+        can continue. Like a phone call. REST, gRPC and GraphQL are all this.
+      </li>
+      <li>
+        <strong>Asynchronous</strong>: the caller sends a message and <em>moves on</em>. Someone handles it
+        later. Like sending a text. Queues, pub/sub and event streams are all this.
+      </li>
+    </ul>
+    <p>
+      The difference isn't speed. It's <strong>coupling in time</strong>. With a synchronous call, both
+      services have to be up and healthy <em>at the same moment</em>. If the invoice service is down, the
+      order service's call fails, and now the order fails too, even though the order itself was fine.
+    </p>
+    <p>
+      With async, the order service drops a message saying "order created" and returns. If the invoice
+      service is down, the message waits. When it comes back, it catches up. The user never noticed.
+    </p>
+    <p>
+      There's a simple way to see how much this matters. If each service is up 99.9% of the time and one
+      request depends on five of them in a chain, your availability is roughly 0.999<sup>5</sup>, about
+      99.5%. That's going from under 9 hours of downtime a year to about 44. Every synchronous call you add
+      multiplies in another chance to fail.
+    </p>
+
+    <h2>2. REST: the baseline</h2>
+    <p>
+      Quick recap so we have something to compare against. REST is resources over HTTP:
+      <code>GET /orders/123</code>, <code>POST /orders</code>, usually with JSON.
+    </p>
+    <p><strong>Why it's the default:</strong></p>
+    <ul>
+      <li>Everyone knows it. Every language, framework and tool speaks HTTP + JSON.</li>
+      <li>Easy to debug. You can hit it with <code>curl</code> or a browser and read the response.</li>
+      <li>HTTP gives you a lot for free: status codes, caching headers, auth headers, proxies, load balancers.</li>
+    </ul>
+    <p><strong>Where it starts to hurt between services:</strong></p>
+    <ul>
+      <li>
+        <strong>No enforced contract.</strong> Nothing stops Service B renaming <code>customerId</code> to
+        <code>customer_id</code>. You find out when Service A breaks in production. OpenAPI helps, but
+        only if everyone keeps it updated.
+      </li>
+      <li>
+        <strong>JSON is heavy.</strong> Text, repeated field names, parsing on both sides. Fine for most
+        calls, noticeable for chatty high-volume ones.
+      </li>
+      <li>
+        <strong>Request/response only.</strong> No built-in way to stream, or for the server to push.
+      </li>
+      <li>
+        <strong>Call chains.</strong> A → B → C → D. Latency adds up, and every link is a point of failure.
+      </li>
+    </ul>
+    <p>
+      REST is still the right choice for a lot of things, especially anything public-facing or simple CRUD.
+      The problem is only when it's the <em>only</em> choice.
+    </p>
+
+    <h2>3. gRPC: REST's faster, stricter cousin</h2>
+    <p>
+      gRPC is a remote procedure call framework from Google. Instead of thinking in resources and URLs, you
+      think in functions: "call <code>GetOrder</code> on the order service". You define the contract in a
+      <code>.proto</code> file:
+    </p>
+<pre><code>syntax = "proto3";
+
+service OrderService {
+  rpc GetOrder (GetOrderRequest) returns (Order);
+  rpc WatchOrderStatus (GetOrderRequest) returns (stream OrderStatus);
+}
+
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+message Order {
+  string order_id = 1;
+  string customer_id = 2;
+  int64 total_cents = 3;
+}</code></pre>
+    <p>
+      From that file, a tool generates client and server code in whatever language you use. The client
+      just calls <code>orderClient.getOrder({ orderId: "123" })</code> like a normal function.
+    </p>
+    <p><strong>What you get:</strong></p>
+    <ul>
+      <li>
+        <strong>A real contract.</strong> The <code>.proto</code> file is the source of truth. If someone
+        changes a field type, the code doesn't compile, so you find out before it ships, not after.
+      </li>
+      <li>
+        <strong>Smaller and faster.</strong> Messages are encoded with Protocol Buffers, a binary format.
+        Notice the numbers (<code>= 1</code>, <code>= 2</code>) in the proto file. On the wire, fields are
+        sent as those numbers, not as names, which is a big part of why it's compact. It runs over HTTP/2,
+        which can send many requests over one connection at once.
+      </li>
+      <li>
+        <strong>Streaming.</strong> The <code>stream</code> keyword above means the server can keep sending
+        status updates over one call. gRPC supports server streaming, client streaming, and both directions
+        at once.
+      </li>
+      <li>
+        <strong>Deadlines built in.</strong> A caller can say "I'll wait 200ms, max", and that deadline is
+        passed along to the services it calls. That stops one slow service from hanging the whole chain.
+      </li>
+    </ul>
+    <p><strong>What it costs:</strong></p>
+    <ul>
+      <li>
+        <strong>Harder to poke at.</strong> You can't just <code>curl</code> it and read the body. You need
+        tools like <code>grpcurl</code> or Postman's gRPC support.
+      </li>
+      <li>
+        <strong>Browsers can't call it directly.</strong> You need grpc-web and a proxy. That's why gRPC is
+        mostly used <em>between</em> services, not from the frontend.
+      </li>
+      <li>
+        <strong>Some infra needs care.</strong> Because HTTP/2 keeps long-lived connections, a basic
+        Kubernetes Service can send all the traffic from one client to a single pod. You need a load
+        balancer that understands gRPC (or a service mesh) to spread it out properly.
+      </li>
+      <li>
+        <strong>Schema changes need discipline.</strong> Never reuse a field number. Add new fields, don't
+        change old ones. Breaking this rule breaks clients in confusing ways.
+      </li>
+    </ul>
+    <p>
+      <strong>Use it when:</strong> two internal services talk a lot, latency matters, and you want a
+      strict contract between teams. It's still synchronous, though. gRPC makes the call faster, it
+      doesn't remove the coupling.
+    </p>
+
+    <h2>4. GraphQL: let the client ask for exactly what it needs</h2>
+    <p>
+      GraphQL is a query language for APIs. Instead of many endpoints, there's one, and the client sends a
+      query describing the exact shape of data it wants:
+    </p>
+<pre><code>query {
+  order(id: "123") {
+    status
+    customer { name }
+    items { name quantity }
+  }
+}</code></pre>
+    <p>
+      The server returns exactly that, no more, no less. With REST, the same screen might need
+      <code>/orders/123</code>, then <code>/customers/45</code>, then <code>/orders/123/items</code>, and
+      each one returns fields you didn't need.
+    </p>
+    <p><strong>What it costs:</strong></p>
+    <ul>
+      <li>
+        <strong>The N+1 problem.</strong> A naive server fetches 1 list of orders, then makes N separate
+        calls for each order's customer. You fix it with batching (the DataLoader pattern), but you have to
+        know to do it.
+      </li>
+      <li>
+        <strong>Caching is harder.</strong> Everything is a <code>POST</code> to one URL, so normal HTTP
+        caching doesn't work out of the box.
+      </li>
+      <li>
+        <strong>Clients can write expensive queries.</strong> Deeply nested queries can hammer your
+        backend. You need depth and complexity limits.
+      </li>
+    </ul>
+    <p>
+      <strong>Use it when:</strong> you have frontends (web, mobile) that each need different slices of
+      data from many services. GraphQL usually sits at the edge as a gateway or "backend for frontend"
+      that calls the internal services. It's rarely the right choice for service-to-service calls
+      themselves.
+    </p>
+
+    <h2>5. Message queues: hand off the work and move on</h2>
+    <p>
+      Now the async side. A message queue (RabbitMQ, Amazon SQS, and others) sits between two services.
+      The producer puts a message on the queue. A consumer takes it off and processes it. Each message is
+      handled by <strong>one</strong> consumer.
+    </p>
+<pre><code>Order service  --"generate invoice PDF for order 123"-->  [ queue ]  -->  PDF worker
+                                                                     -->  PDF worker
+                                                                     -->  PDF worker</code></pre>
+    <p><strong>What you get:</strong></p>
+    <ul>
+      <li>
+        <strong>The caller doesn't wait.</strong> The order service returns to the user right away. The PDF
+        gets made a few seconds later.
+      </li>
+      <li>
+        <strong>The consumer can be down.</strong> Messages pile up in the queue and get processed when it
+        comes back. Nothing is lost.
+      </li>
+      <li>
+        <strong>Smooths out spikes.</strong> 10,000 requests arrive in a minute? They queue up, and the
+        workers chew through them at the pace they can handle, instead of falling over.
+      </li>
+      <li>
+        <strong>Easy scaling.</strong> Queue getting long? Add more workers. They share the load
+        automatically.
+      </li>
+    </ul>
+    <p>
+      <strong>Use it when:</strong> it's a task, one service should do it, and the caller doesn't need the
+      result right now. Sending emails, generating reports and PDFs, resizing images, calling slow
+      third-party APIs.
+    </p>
+
+    <h2>6. Pub/sub and event streaming: announce what happened</h2>
+    <p>
+      A queue says "<em>someone</em> please do this". Pub/sub says "<em>this happened</em>", and anyone who
+      cares can react.
+    </p>
+<pre><code>                                   --> Invoice service   (create invoice)
+Order service --"OrderCreated"-->  --> Email service     (send confirmation)
+                                   --> Analytics         (update dashboard)
+                                   --> Loyalty service   (add points)</code></pre>
+    <p>
+      The key shift: <strong>the order service doesn't know who's listening</strong>. Want to add a loyalty
+      service next month? It just subscribes to <code>OrderCreated</code>. You don't touch the order service
+      at all. With REST, the order service would need a new call to the loyalty service, and a new way to
+      fail.
+    </p>
+    <p>
+      There are two flavours worth telling apart:
+    </p>
+    <ul>
+      <li>
+        <strong>Classic pub/sub</strong> (Redis Pub/Sub, NATS core, Google Pub/Sub, SNS): events are delivered
+        to subscribers. Depending on the tool, once delivered or missed, they're gone.
+      </li>
+      <li>
+        <strong>Event streaming / logs</strong> (Kafka, Redpanda, NATS JetStream, Redis Streams): events are
+        written to a log and <em>kept</em>, often for days or forever. Each consumer tracks its own position
+        in the log.
+      </li>
+    </ul>
+    <p>
+      That second one is a bigger deal than it sounds. Because the log is kept, a brand new service can
+      read <em>every order ever created</em> from the start to build its own data. If a consumer had a bug,
+      you fix it and replay the events. The log becomes a history of everything that happened in the system,
+      which is great for audits, too.
+    </p>
+    <p>
+      Taken all the way, this is <strong>event sourcing</strong>: the events <em>are</em> the source of
+      truth, and the current state is just the result of replaying them. Powerful, but a big change in how
+      you build things. Don't start there.
+    </p>
+    <p>
+      <strong>Use it when:</strong> more than one service cares that something happened, or you want new
+      services to plug in without changing old ones.
+    </p>
+
+    <h2>7. The hard parts of async (read this before you switch)</h2>
+    <p>
+      Async isn't free. It trades one set of problems for another, and the new ones are less obvious. These
+      are the ones that bite people.
+    </p>
+    <ul>
+      <li>
+        <strong>Eventual consistency.</strong> Right after an order is created, the invoice might not exist
+        yet. For a few seconds, different services disagree. The UI and the business have to be OK with
+        that. Sometimes they aren't, and that's a sign that call should stay synchronous.
+      </li>
+      <li>
+        <strong>Messages can arrive twice.</strong> Most systems guarantee <em>at-least-once</em> delivery,
+        not exactly-once. If a consumer crashes after doing the work but before confirming it, the message
+        gets delivered again. So consumers must be <strong>idempotent</strong>: processing the same message
+        twice must have the same effect as once. A common way is to store the IDs of messages you've already
+        handled and skip repeats. You don't want two invoices, or worse, two charges.
+      </li>
+      <li>
+        <strong>Ordering isn't guaranteed.</strong> "OrderCancelled" might arrive before "OrderCreated".
+        Kafka keeps order <em>within a partition</em>, so you put all events for the same order on the same
+        partition (by using the order ID as the key). Across partitions, no promises.
+      </li>
+      <li>
+        <strong>Poison messages.</strong> A message that always crashes the consumer will be retried forever
+        and block everything behind it. Set a retry limit and send failures to a <strong>dead-letter
+        queue</strong> (DLQ) where you can inspect them. Then actually monitor the DLQ.
+      </li>
+      <li>
+        <strong>The dual-write problem.</strong> This one is sneaky. Your service saves the order to the
+        database, then publishes <code>OrderCreated</code>. What if it crashes in between? The order exists
+        but nobody hears about it. Or you publish first and the DB write fails, and now everyone reacts to an
+        order that doesn't exist. The usual fix is the <strong>outbox pattern</strong>: in the same database
+        transaction as the order, also write the event to an <code>outbox</code> table. A separate process
+        reads the outbox and publishes. Either both happen or neither does.
+      </li>
+      <li>
+        <strong>Debugging gets harder.</strong> With REST, you follow a request through the logs. With
+        events, a single action spreads across services at different times. You need a correlation ID passed
+        along in every message, and ideally distributed tracing (OpenTelemetry supports propagating trace
+        context through messages, so the whole flow shows up as one trace).
+      </li>
+    </ul>
+
+    <h2>8. Other things you'll hear about</h2>
+    <ul>
+      <li>
+        <strong>Webhooks.</strong> "Call this URL when something happens." Basically REST in reverse. Great
+        for talking across company boundaries (Stripe telling you a payment succeeded). Inside your own
+        system, a queue is usually more reliable, since webhooks need you to handle retries and signatures
+        yourself.
+      </li>
+      <li>
+        <strong>WebSockets and Server-Sent Events.</strong> Keep a connection open so the server can push.
+        Mostly for pushing to browsers (live order status, notifications), not between services.
+      </li>
+      <li>
+        <strong>A shared database.</strong> Two services reading and writing the same tables. It's the
+        fastest way to "integrate", and it's an anti-pattern for a reason: neither service can change its
+        schema without breaking the other. You've built one service split across two codebases.
+      </li>
+      <li>
+        <strong>Service mesh</strong> (Istio, Linkerd). Not a way to talk, but a layer underneath whatever
+        you use. It adds retries, timeouts, mTLS encryption between services and metrics, without changing
+        app code. It also handles the gRPC load balancing problem from earlier.
+      </li>
+    </ul>
+
+    <h2>9. Side by side</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th></th><th>Style</th><th>Coupling</th><th>Contract</th><th>Debugging</th><th>Best for</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>REST</strong></td><td>Sync</td><td>High</td><td>Loose (OpenAPI optional)</td><td>Easy</td><td>Public APIs, CRUD, simple calls</td></tr>
+          <tr><td><strong>gRPC</strong></td><td>Sync + streaming</td><td>High</td><td>Strict (.proto)</td><td>Medium</td><td>Chatty internal calls, low latency</td></tr>
+          <tr><td><strong>GraphQL</strong></td><td>Sync</td><td>High</td><td>Strict (schema)</td><td>Medium</td><td>Frontends combining many services</td></tr>
+          <tr><td><strong>Queue</strong></td><td>Async</td><td>Low</td><td>Message format</td><td>Harder</td><td>Background tasks, one handler</td></tr>
+          <tr><td><strong>Pub/sub, streams</strong></td><td>Async</td><td>Lowest</td><td>Event schema</td><td>Hardest</td><td>"This happened", many listeners, replay</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>10. How to choose</h2>
+    <p>
+      When I'm looking at a call between two services now, I ask these in order:
+    </p>
+    <ol>
+      <li>
+        <strong>Does the caller need the answer to continue?</strong> "Is this item in stock?" before
+        accepting an order: yes. Stay synchronous. REST is fine. gRPC if it's high-volume or you want a
+        strict contract.
+      </li>
+      <li>
+        <strong>Is it a job for one service to do later?</strong> Generate a PDF, send an email: queue.
+      </li>
+      <li>
+        <strong>Is it news that several services care about?</strong> Order created, payment received:
+        publish an event.
+      </li>
+      <li>
+        <strong>Do you need history or the ability to replay?</strong> Use a log like Kafka, not
+        fire-and-forget pub/sub.
+      </li>
+      <li>
+        <strong>Is it a frontend stitching together data from many services?</strong> Consider GraphQL at
+        the edge.
+      </li>
+    </ol>
+    <p>
+      A useful smell test: if you're writing a REST call and you <strong>ignore the response</strong>, that
+      call probably wanted to be a message.
+    </p>
+
+    <h2>11. What this means for a REST-only setup like ours</h2>
+    <p>
+      The answer is not "rewrite everything in Kafka". Most real systems use a mix: REST or GraphQL at
+      the edge, REST or gRPC for queries between services, and events for side effects. Each tool does the
+      job it's good at.
+    </p>
+    <p>
+      If I were moving a REST-only system in that direction, this is the order I'd do it in:
+    </p>
+    <ol>
+      <li>
+        <strong>Find the fire-and-forget calls.</strong> Go through the code and list every
+        service-to-service call where the response isn't really used: send notification, generate document,
+        build report, write audit log. These are the easiest wins.
+      </li>
+      <li>
+        <strong>Move one of them to a queue.</strong> Just one. Pick something slow and non-critical, like
+        PDF generation. Pick boring, managed infrastructure if you can (a managed RabbitMQ, SQS, or Redis
+        Streams if Redis is already running). Learn the operational side on something that won't hurt if it
+        goes wrong.
+      </li>
+      <li>
+        <strong>Build the safety net before scaling up.</strong> Idempotent consumers, retry limits, a
+        dead-letter queue with an alert, and correlation IDs in every message. These are much harder to add
+        later.
+      </li>
+      <li>
+        <strong>Add the outbox pattern</strong> once events start mattering for correctness (payments,
+        invoices), so a crash can't leave the database and the events out of sync.
+      </li>
+      <li>
+        <strong>Only then think about gRPC</strong> for the internal synchronous calls that are high-volume
+        or keep breaking because of contract drift. Measure first. If REST latency isn't actually a problem,
+        the switch isn't worth it.
+      </li>
+    </ol>
+
+    <h2>REST isn't wrong</h2>
+    <p>
+      I started this thinking REST was the problem. It isn't. It's a good tool used for jobs it wasn't
+      designed for. A synchronous call says "I can't continue without you". That's true for some
+      relationships between services, and not for most of them.
+    </p>
+    <p>
+      So the real question isn't "REST or something else?". It's, for each call: <em>does this service
+      actually need to wait?</em> Answer that honestly, and the right tool usually picks itself.
+    </p>
+
+    <h2>Further reading</h2>
+    <ul>
+      <li><a href="https://grpc.io/docs/what-is-grpc/introduction/">gRPC: Introduction</a></li>
+      <li><a href="https://protobuf.dev/programming-guides/proto3/">Protocol Buffers: proto3 language guide</a></li>
+      <li><a href="https://graphql.org/learn/">GraphQL: Learn</a></li>
+      <li><a href="https://kafka.apache.org/documentation/#introduction">Apache Kafka: Introduction</a></li>
+      <li>Chris Richardson, <a href="https://microservices.io/patterns/data/transactional-outbox.html">Pattern: Transactional outbox</a></li>
+      <li>Martin Kleppmann, <em>Designing Data-Intensive Applications</em>, chapters 4 and 11</li>
+    </ul>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>

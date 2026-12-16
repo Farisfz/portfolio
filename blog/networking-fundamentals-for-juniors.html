@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Networking Basics Every Cloud Engineer Needs (Explained Simply) | Faris Fauzi</title>
+  <meta name="description" content="IP addresses, CIDR, subnetting, DNS, the TCP handshake and common ports, explained simply for junior engineers, with worked examples from AWS and Azure." />
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../mediaqueries.css" />
+  <link rel="icon" type="image/jpg" href="../assets/chillguy.jpg" />
+</head>
+
+<body>
+  <nav id="desktop-nav">
+    <div class="logo">
+      <img id="banner" src="../assets/chillguy.jpg" alt="Logo" class="banner">
+      Faris Fauzi
+    </div>
+    <div>
+      <ul class="nav-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="../index.html#experience">Experience</a></li>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div class="container">
+      <label class="cl-switch">
+        <input id="darkModeToggle" type="checkbox">
+        <span></span>
+      </label>
+    </div>
+  </nav>
+
+  <nav id="hamburger-nav">
+    <div class="logo">Faris Fauzi</div>
+    <div class="hamburger-menu">
+      <div class="hamburger-icon" onclick="toggleMenu()">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="menu-links">
+        <li><a href="../index.html#about">About</a></li>
+        <li><a href="index.html">Blog</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </div>
+    </div>
+  </nav>
+
+  <main class="post">
+    <a class="back" href="index.html">&larr; All posts</a>
+    <img class="post-cover" src="../assets/blog/networking-fundamentals-for-juniors.jpg" alt="Glowing cloud icon on a blue circuit board">
+    <h1>Networking Basics Every Cloud Engineer Needs (Explained Simply)</h1>
+    <p class="meta"><time datetime="2026-12-16">December 16, 2026</time> · 10 min read</p>
+
+    <p>
+      When I moved into DevOps, networking was the part that scared me most. People threw around things
+      like "just give it a <code>/26</code>" or "open 443 on the security group", and I'd nod and then go
+      look it up.
+    </p>
+    <p>
+      Rachel Murphy wrote a great article on this,
+      <a href="https://medium.com/@rachelvfmurphy/networking-fundamentals-for-cloud-engineers-protocols-addressing-and-routing-76ab8615d895">Networking
+      Fundamentals for Cloud Engineers</a>. This post covers the same topics, but explained the way I wish
+      someone had explained them to me on day one: slower, with every term defined, and with the maths
+      shown step by step.
+    </p>
+    <p>We'll cover four things:</p>
+    <ol>
+      <li><strong>IP addresses, CIDR and subnetting</strong>: what an IP is, what <code>/24</code> means, and how to split a network into four.</li>
+      <li><strong>DNS and <code>nslookup</code></strong>: how a name like <code>google.com</code> becomes an IP.</li>
+      <li><strong>The TCP 3-way handshake</strong>: how two computers agree to start talking.</li>
+      <li><strong>Common ports</strong>: which number belongs to which service, and why getting them wrong is dangerous.</li>
+    </ol>
+
+    <h2>1. What is an IP address?</h2>
+    <p>
+      An <strong>IP address</strong> is like a home address for a device on a network. If your laptop wants
+      to send something to a server, it needs the server's IP address, the same way a letter needs a
+      postal address. <strong>IP</strong> stands for <em>Internet Protocol</em>, the set of rules devices
+      use to find and talk to each other.
+    </p>
+    <p>There are two versions you'll see:</p>
+    <ul>
+      <li>
+        <strong>IPv4</strong> looks like <code>192.168.1.10</code>: four numbers separated by dots, each from
+        0 to 255. Under the hood it's <strong>32 bits</strong> (32 ones and zeros), split into four groups
+        of 8 bits. Each group of 8 bits is called an <em>octet</em>.
+      </li>
+      <li>
+        <strong>IPv6</strong> looks like <code>2001:0db8:85a3:0000:0000:8a2e:0370:7334</code>: groups of
+        hexadecimal numbers (0–9 and a–f) separated by colons. It's <strong>128 bits</strong> long.
+      </li>
+    </ul>
+    <p>
+      Why two? IPv4 only has about 4.3 billion addresses (2<sup>32</sup>), and the world ran out. IPv6 was
+      created to fix that. 2<sup>128</sup> is so big it's effectively unlimited. In day-to-day cloud work,
+      you'll still mostly deal with IPv4, so that's what the rest of this post uses.
+    </p>
+
+    <h3>Quick detour: what's a "bit"?</h3>
+    <p>
+      A bit is a single 0 or 1. With 1 bit you can make 2 combinations (0, 1). With 2 bits, 4 combinations
+      (00, 01, 10, 11). Every extra bit <strong>doubles</strong> the number of combinations. So:
+    </p>
+    <ul>
+      <li>8 bits → 2<sup>8</sup> = 256 combinations (that's why each octet goes from 0 to 255)</li>
+      <li>6 bits → 2<sup>6</sup> = 64 combinations</li>
+    </ul>
+    <p>Hold on to this. It's the whole secret behind CIDR.</p>
+
+    <h2>2. The old way: IP classes</h2>
+    <p>
+      In the early internet, IP addresses were handed out in fixed-size blocks called <strong>classes</strong>:
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Class</th><th>Range</th><th>Network part</th><th>Addresses per network</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>A</td><td><code>1.0.0.0</code> – <code>126.255.255.255</code></td><td>first 8 bits</td><td>~16.7 million</td></tr>
+          <tr><td>B</td><td><code>128.0.0.0</code> – <code>191.255.255.255</code></td><td>first 16 bits</td><td>65,536</td></tr>
+          <tr><td>C</td><td><code>192.0.0.0</code> – <code>223.255.255.255</code></td><td>first 24 bits</td><td>256</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The problem: you only had three sizes. Imagine a company that needs 1,000 addresses. Class C (256) is
+      too small, so they get a Class B with 65,536 addresses, and 64,000+ of them sit there unused. Do that
+      across thousands of companies and you waste a huge amount of a limited resource.
+    </p>
+    <p>That waste is why CIDR was invented.</p>
+
+    <h2>3. CIDR: pick any size you want</h2>
+    <p>
+      <strong>CIDR</strong> (Classless Inter-Domain Routing) throws away the fixed classes. Instead, you
+      write the size of the network right after the address:
+    </p>
+<pre><code>192.168.1.0/24</code></pre>
+    <p>
+      Every IPv4 address has two parts:
+    </p>
+    <ul>
+      <li>The <strong>network part</strong> (also called the <em>prefix</em>): which network this is. Like the street name.</li>
+      <li>The <strong>host part</strong>: which device on that network. Like the house number.</li>
+    </ul>
+    <p>
+      The number after the slash tells you <strong>how many of the 32 bits are the network part</strong>.
+      Whatever is left over is for hosts.
+    </p>
+    <p>For <code>/24</code>:</p>
+<pre><code>  8 bits     8 bits     8 bits     8 bits
+NNNNNNNN . NNNNNNNN . NNNNNNNN . HHHHHHHH
+\_________________________________/  \______/
+   24 bits = network (fixed)          8 bits = hosts (free to use)</code></pre>
+    <p>
+      So in <code>192.168.1.0/24</code>, the <code>192.168.1</code> part is locked. Only the last number
+      changes. Since 8 host bits give 2<sup>8</sup> combinations:
+    </p>
+<pre><code>Number of addresses = 2^(32 − prefix)
+                    = 2^(32 − 24)
+                    = 2^8
+                    = 256          → 192.168.1.0 to 192.168.1.255</code></pre>
+    <p>
+      The one rule to remember: <strong>a bigger number after the slash means a smaller network</strong>.
+      Every +1 cuts the network in half.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>CIDR</th><th>Host bits</th><th>Total addresses</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>/16</code></td><td>16</td><td>65,536</td></tr>
+          <tr><td><code>/20</code></td><td>12</td><td>4,096</td></tr>
+          <tr><td><code>/24</code></td><td>8</td><td>256</td></tr>
+          <tr><td><code>/25</code></td><td>7</td><td>128</td></tr>
+          <tr><td><code>/26</code></td><td>6</td><td>64</td></tr>
+          <tr><td><code>/27</code></td><td>5</td><td>32</td></tr>
+          <tr><td><code>/28</code></td><td>4</td><td>16</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>4. Not every address is usable</h2>
+    <p>
+      A <code>/24</code> has 256 addresses, but you can't give all 256 to servers. In any normal network,
+      <strong>two are always reserved</strong>:
+    </p>
+    <ul>
+      <li>
+        <strong>Network address</strong>: the first one, where all host bits are <code>0</code>
+        (<code>192.168.1.0</code>). It's the name of the network itself, not a device.
+      </li>
+      <li>
+        <strong>Broadcast address</strong>: the last one, where all host bits are <code>1</code>
+        (<code>192.168.1.255</code>). Sending to it means "send to everyone on this network".
+      </li>
+    </ul>
+    <p>So a normal <code>/24</code> has <strong>256 − 2 = 254</strong> usable addresses.</p>
+
+    <h3>In the cloud, it's five, not two</h3>
+    <p>
+      <strong>AWS and Azure both reserve 5 addresses in every subnet</strong>, because they use a few
+      extra for their own services. That leaves <strong>256 − 5 = 251</strong> usable in a <code>/24</code>.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Address</th><th>AWS (e.g. <code>10.0.0.0/24</code>)</th><th>Azure (e.g. <code>192.168.1.0/24</code>)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>.0</code></td><td>Network address</td><td>Network address</td></tr>
+          <tr><td><code>.1</code></td><td>VPC router</td><td>Default gateway</td></tr>
+          <tr><td><code>.2</code></td><td>Amazon DNS server</td><td>Azure DNS</td></tr>
+          <tr><td><code>.3</code></td><td>Reserved for future use</td><td>Azure DNS</td></tr>
+          <tr><td><code>.255</code> (last)</td><td>Broadcast (reserved, even though VPCs don't support broadcast)</td><td>Broadcast</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      This catches people out. If you plan a subnet for exactly 64 servers and make it a <code>/26</code>,
+      it won't fit. Always subtract 5 when sizing cloud subnets.
+    </p>
+
+    <h2>5. Subnetting: cutting one network into smaller ones</h2>
+    <p>
+      <strong>Subnetting</strong> means dividing one network into smaller networks, called
+      <strong>subnets</strong>. You do this to keep things separate: different projects, different
+      environments, public vs private servers.
+    </p>
+    <p>Here's a real-world style scenario:</p>
+    <blockquote>
+      You're setting up a VPC on AWS for a company with four projects. Each project needs its own isolated
+      network for security and resource management. You've been given one range,
+      <code>192.168.1.0/24</code>. How do you split it into four equal subnets?
+    </blockquote>
+
+    <h3>Think of it as a pizza</h3>
+    <p>
+      The <code>/24</code> is one big pizza cut into 256 slices, one slice per IP address. You want to
+      share it equally between 4 friends, so each friend gets <strong>256 ÷ 4 = 64 slices</strong>.
+    </p>
+
+    <h3>Step 1: find the prefix that gives 64 addresses</h3>
+    <p>
+      64 = 2<sup>6</sup>, so each subnet needs <strong>6 host bits</strong>. That leaves 32 − 6 = 26 bits
+      for the network, so the answer is <strong><code>/26</code></strong>.
+    </p>
+<pre><code>2^(32 − 26) = 2^6 = 64 ✓</code></pre>
+    <p>
+      Another way to see it: going from <code>/24</code> to <code>/26</code> "borrows" 2 host bits for the
+      network. 2 bits give 2<sup>2</sup> = 4 combinations, which is exactly 4 subnets.
+    </p>
+
+    <h3>Step 2: list the subnets</h3>
+    <p>
+      Start at 0 and count up in steps of 64:
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Project</th><th>Subnet</th><th>Range</th><th>Last octet in binary</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td><code>192.168.1.0/26</code></td><td><code>.0</code> – <code>.63</code></td><td><code><strong>00</strong>000000</code></td></tr>
+          <tr><td>2</td><td><code>192.168.1.64/26</code></td><td><code>.64</code> – <code>.127</code></td><td><code><strong>01</strong>000000</code></td></tr>
+          <tr><td>3</td><td><code>192.168.1.128/26</code></td><td><code>.128</code> – <code>.191</code></td><td><code><strong>10</strong>000000</code></td></tr>
+          <tr><td>4</td><td><code>192.168.1.192/26</code></td><td><code>.192</code> – <code>.255</code></td><td><code><strong>11</strong>000000</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Look at the binary column. The two bold bits are the ones we borrowed. They count 00, 01, 10, 11,
+      which is what gives us four subnets. The remaining six bits are for hosts in each one.
+    </p>
+
+    <h3>Step 3: subtract the reserved addresses</h3>
+    <p>
+      Each subnet has 64 addresses, but AWS reserves 5 in <em>each</em> subnet (the first four and the
+      last). For project 1 that's <code>.0</code>, <code>.1</code>, <code>.2</code>, <code>.3</code> and
+      <code>.63</code>. So each project gets <strong>64 − 5 = 59 usable addresses</strong>.
+    </p>
+
+    <h2>6. DNS: the internet's phone book</h2>
+    <p>
+      Computers talk using IP addresses, but people can't remember <code>142.251.33.100</code>. We remember
+      <code>google.com</code>. <strong>DNS</strong> (Domain Name System) is the system that turns a name into
+      an IP address.
+    </p>
+    <p>
+      Think of a big library. You want a book called "Chocolate Cake Recipes", but you don't know where it
+      is. So you ask the librarian (the <strong>DNS server</strong>): "Where can I find Chocolate Cake
+      Recipes?" That's your <strong>DNS request</strong>. The librarian says "Aisle 5, shelf 3". That's the
+      <strong>IP address</strong>.
+    </p>
+
+    <h3>Try it yourself with <code>nslookup</code></h3>
+    <p>
+      <code>nslookup</code> is a command that asks a DNS server for you. Open a terminal and run:
+    </p>
+<pre><code>$ nslookup www.google.com
+Server:    8.8.8.8
+Address:   8.8.8.8#53
+
+Non-authoritative answer:
+Name:      www.google.com
+Address:   142.251.33.100</code></pre>
+    <p>Reading it line by line:</p>
+    <ul>
+      <li><strong><code>Server: 8.8.8.8</code></strong>: the DNS server that answered (the librarian). <code>8.8.8.8</code> is Google's public DNS.</li>
+      <li><strong><code>#53</code></strong>: the port it was asked on. DNS uses port 53 (more on ports below).</li>
+      <li><strong><code>Address: 142.251.33.100</code></strong>: the answer. This is the IP for <code>www.google.com</code>. You might get a different one depending on where you are.</li>
+      <li>
+        <strong><code>Non-authoritative answer</code></strong>: the answer didn't come straight from
+        Google's own official DNS server (the <em>authoritative</em> server, which holds the real record,
+        called an <strong>A record</strong>). It came from a DNS server that had it cached or forwarded the
+        question. Like the librarian answering from memory instead of checking the master catalogue. This
+        is normal and nothing to worry about.
+      </li>
+    </ul>
+
+    <h2>7. TCP vs UDP: two ways to send data</h2>
+    <p>
+      Once you know the IP, you need to actually send data. The two most common protocols for that are TCP
+      and UDP.
+    </p>
+    <ul>
+      <li>
+        <strong>TCP</strong> (Transmission Control Protocol) is <strong>connection-based</strong>. It's like
+        a phone call. Both sides say hello first. While you talk, the other side keeps saying "got it"
+        (an <strong>ACK</strong>, short for acknowledgement). If a piece of data (a <em>packet</em>) goes
+        missing, the sender never gets an ACK for it, so it sends it again. Nothing gets lost.
+      </li>
+      <li>
+        <strong>UDP</strong> (User Datagram Protocol) is <strong>connectionless</strong>. It's like sending a
+        message by carrier pigeon. You send it to the address, and if it arrives, great. If not, oh well.
+        No hello, no "got it", no resending. That makes it faster and lighter.
+      </li>
+    </ul>
+    <p>
+      Why would anyone want the "oh well" option? <strong>Live streaming</strong> is a good example. If one
+      frame of a live video arrives late, there's no point resending it, the moment has passed. The stream
+      just carries on. <strong>DNS lookups</strong> also normally use UDP, because they're tiny and need to
+      be fast. If one gets lost, the client simply asks again.
+    </p>
+
+    <h2>8. The TCP 3-way handshake</h2>
+    <p>
+      That "both sides say hello first" step in TCP has a name: the <strong>3-way handshake</strong>. Its
+      job is to set up a connection between a client (the one asking) and a server (the one answering)
+      before any real data is sent.
+    </p>
+    <p>Say Rachel opens a website hosted on Nick's server:</p>
+<pre><code>Rachel's computer  ---- SYN ------>  Nick's server     "Hi, can we talk?"
+Rachel's computer  &lt;--- SYN-ACK ---  Nick's server     "Got it. Yes, I'm ready too."
+Rachel's computer  ---- ACK ------>  Nick's server     "Great, let's start."</code></pre>
+    <ol>
+      <li>
+        <strong>SYN</strong> (synchronize): Rachel's computer asks to start a connection. This happens when
+        she clicks the link.
+      </li>
+      <li>
+        <strong>SYN-ACK</strong> (synchronize-acknowledge): Nick's server does two things in one message.
+        It acknowledges Rachel's request (ACK) and says it's ready to connect too (SYN).
+      </li>
+      <li>
+        <strong>ACK</strong> (acknowledge): Rachel's computer confirms. The connection is open and data can
+        start flowing.
+      </li>
+    </ol>
+    <p>
+      Why three steps and not one? Both sides need to know the other can both <em>send</em> and
+      <em>receive</em>. After these three messages, each side has sent something and heard back.
+    </p>
+
+    <h2>9. Ports: which door to knock on</h2>
+    <p>
+      An IP address gets you to the right <em>building</em> (the server). A <strong>port</strong> is the
+      <em>door</em> inside it. One server can run a website, SSH and a database at the same time, and the
+      port number decides which one gets your message. Ports go from 0 to 65535, but a few are so common
+      you should just know them.
+    </p>
+
+    <h3>Common TCP ports</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Port</th><th>Service</th><th>What it's for</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>80</td><td>HTTP</td><td>Normal web traffic to web servers</td></tr>
+          <tr><td>443</td><td>HTTPS</td><td>Encrypted (secure) web traffic. What almost every site uses today</td></tr>
+          <tr><td>22</td><td>SSH</td><td>Securely logging in to servers, transferring files, port forwarding. How you manage cloud servers</td></tr>
+          <tr><td>22</td><td>SFTP</td><td>Secure file transfer, which runs over SSH (that's why it shares port 22)</td></tr>
+          <tr><td>21</td><td>FTP</td><td>Older, unencrypted file transfer</td></tr>
+          <tr><td>53</td><td>DNS</td><td>Name lookups. Uses UDP 53 for normal queries, and TCP 53 too (e.g. for large responses)</td></tr>
+          <tr><td>25</td><td>SMTP</td><td>Sending email</td></tr>
+          <tr><td>3389</td><td>RDP</td><td>Remote desktop to Windows servers and desktops</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Common UDP ports</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Port</th><th>Service</th><th>What it's for</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>161, 162</td><td>SNMP</td><td>Monitoring network devices and services</td></tr>
+          <tr><td>67, 68</td><td>DHCP</td><td>Automatically giving devices their network settings, like an IP address, when they join a network</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Why getting ports right matters</h3>
+    <ul>
+      <li>
+        <strong>Security.</strong> In the cloud, <strong>security groups</strong> and <strong>network ACLs</strong>
+        are firewalls that decide which ports are open and to whom. One wrong rule can be a disaster. The
+        classic mistake: opening SSH (port 22) to <code>0.0.0.0/0</code>, which means <em>the whole
+        internet</em>. Bots scan for this constantly. Open ports only to the IPs that actually need them.
+        Getting it wrong the other way breaks things too: forget to open 443 and nobody can reach your site.
+      </li>
+      <li>
+        <strong>Load balancers.</strong> A load balancer listens on a port (say 443) and forwards traffic to
+        a port on many servers behind it (say 8080). This spreads the traffic so no single server gets
+        overloaded. If the ports don't match up, traffic goes nowhere.
+      </li>
+      <li>
+        <strong>NAT.</strong> <strong>Network Address Translation</strong> lets many devices with private IP
+        addresses share one public IP to reach the internet. It's how your whole home network uses one IP
+        from your internet provider. <strong>Port forwarding</strong> in NAT works the other way: it sends
+        requests that arrive at the public IP on a certain port to the right device inside. For example,
+        "anything on port 443 goes to the web server at <code>10.0.1.20</code>".
+      </li>
+    </ul>
+
+    <h2>Putting it all together</h2>
+    <p>
+      Here's everything above happening in the half-second after you type <code>google.com</code> and press
+      Enter:
+    </p>
+    <ol>
+      <li><strong>DNS</strong>: your computer asks a DNS server (over UDP, port 53) for <code>google.com</code>'s IP and gets back something like <code>142.251.33.100</code>.</li>
+      <li><strong>TCP handshake</strong>: your computer does SYN → SYN-ACK → ACK with that IP on <strong>port 443</strong>.</li>
+      <li><strong>HTTPS</strong>: the encrypted web request goes through that connection, and the page comes back.</li>
+    </ol>
+    <p>
+      And on the cloud side, the server answering you lives in a <strong>subnet</strong> sized with
+      <strong>CIDR</strong>, behind a <strong>load balancer</strong> listening on 443, with a
+      <strong>security group</strong> that allows 443 in. Every piece of this post shows up in that one
+      click.
+    </p>
+    <p>
+      None of it is magic, it just has a lot of acronyms. Once you see how the pieces connect, the
+      acronyms stop being scary.
+    </p>
+
+    <h2>Further reading</h2>
+    <ul>
+      <li>Rachel Murphy, <a href="https://medium.com/@rachelvfmurphy/networking-fundamentals-for-cloud-engineers-protocols-addressing-and-routing-76ab8615d895">Networking Fundamentals for Cloud Engineers: Protocols, and IP Addressing</a> (the original article this post is based on)</li>
+      <li>AWS, <a href="https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html">Subnet CIDR blocks</a> (reserved addresses)</li>
+      <li>Microsoft, <a href="https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq">Azure Virtual Network FAQ</a> (reserved addresses)</li>
+      <li>Cloudflare, <a href="https://www.cloudflare.com/learning/dns/what-is-dns/">What is DNS?</a></li>
+    </ul>
+
+    <p><a class="back" href="index.html">&larr; Back to all posts</a></p>
+  </main>
+
+  <footer>
+    <p>Copyright &#169; 2026 Faris</p>
+  </footer>
+
+  <script>
+    const toggle = document.getElementById('darkModeToggle');
+    const banner = document.getElementById('banner');
+    function setDark(on) {
+      document.body.classList.toggle('dark-mode', on);
+      toggle.checked = on;
+      banner.src = on ? '../assets/batman.png' : '../assets/chillguy.jpg';
+      localStorage.setItem('dark', on ? '1' : '0');
+    }
+    setDark(localStorage.getItem('dark') === '1');
+    toggle.addEventListener('change', () => setDark(toggle.checked));
+    function toggleMenu() {
+      document.querySelector('.menu-links').classList.toggle('open');
+      document.querySelector('.hamburger-icon').classList.toggle('open');
+    }
+  </script>
+</body>
+
+</html>

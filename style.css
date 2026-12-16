@@ -1039,6 +1039,11 @@ body.dark-mode .btn-color-1:hover {
   transform: translateX(4px);
 }
 
+.post .table-wrap { overflow-x: auto; margin-bottom: 1.25rem; }
+.post table { border-collapse: collapse; width: 100%; font-size: 0.9rem; line-height: 1.5; }
+.post th, .post td { border: 1px solid rgba(128, 128, 128, 0.3); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+.post th { background: rgba(1, 135, 134, 0.1); }
+
 .post figure { margin: 1.5rem 0 2rem; }
 .post figure img { width: 100%; border-radius: 0.75rem; display: block; }
 .post figcaption { font-size: 0.85rem; text-align: center; margin-top: 0.5rem; color: rgb(120, 120, 120); }
